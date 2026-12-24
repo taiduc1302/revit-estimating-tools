@@ -36,6 +36,7 @@ All notable changes to this project will be documented here.
 
 ### Changed
 
+- The stated pyRevit target is 7.x (reference 7.2.0) instead of 6.5.x. The extension's assumptions were checked against the 7.2.0 source.
 - Host element identity no longer depends on RVT filename/path, so normal Save As operations do not redefine the entire model.
 - Revision comparison now fails closed on unsupported/missing schema versions, duplicate element identities, malformed element collections, and invalid/orphaned snapshot packages; standalone inputs require an explicit CLI development override.
 - Revision comparison now detects representative-location and selected estimating-parameter changes.

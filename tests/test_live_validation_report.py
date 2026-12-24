@@ -106,7 +106,7 @@ class LiveValidationReportTests(unittest.TestCase):
         data["final"]["reviewer"] = "Estimator"
         data["final"]["reviewed_at"] = "2026-09-27T12:00:00Z"
         data["environment"]["revit_build"] = "2026-test"
-        data["environment"]["pyrevit_version"] = "6.5.x"
+        data["environment"]["pyrevit_version"] = "7.2.0"
         data["environment"]["pyrevit_engine"] = "IronPython"
         data["environment"]["windows_version"] = "Windows test"
         data["model"]["name"] = "Representative Test Model"

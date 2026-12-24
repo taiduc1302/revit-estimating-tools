@@ -15,7 +15,7 @@ The project deliberately does **not** modify Revit model data, price work, creat
 
 ## Installation
 
-1. Install a compatible pyRevit 6.5.x release.
+1. Install a pyRevit 7.x release. The extension was checked against the 7.2.0 source; it has not been run in Revit yet.
 2. Clone this repository to a local folder.
 3. Either add the repository root as a pyRevit custom extension search path **or** copy/symlink the single `RevitEstimating.extension` folder into any configured pyRevit extensions directory.
 4. For a built/extracted package on Windows, you can run `RevitEstimating.extension\\install.ps1`; it validates deployment hashes and backs up any existing installation before copying.
