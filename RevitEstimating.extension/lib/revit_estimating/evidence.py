@@ -44,19 +44,31 @@ def snapshot_summary_rows(elements, audit_issues):
     return rows
 
 
-def snapshot_csv_texts(raw_snapshot):
+def _texts(tables):
+    return dict((name, csv_text(rows, columns)) for name, (rows, columns) in tables.items())
+
+
+def snapshot_csv_tables(raw_snapshot):
     elements = raw_snapshot.get("elements") or []
     audit_issues = raw_snapshot.get("audit_issues") or []
     return {
-        "elements.csv": csv_text(elements, ELEMENT_COLUMNS),
-        "quantities.csv": csv_text(aggregate_primary_quantities(elements), QUANTITY_COLUMNS),
-        "audit_issues.csv": csv_text(audit_issues, AUDIT_COLUMNS),
-        "summary.csv": csv_text(snapshot_summary_rows(elements, audit_issues), SUMMARY_COLUMNS),
+        "elements.csv": (elements, ELEMENT_COLUMNS),
+        "quantities.csv": (aggregate_primary_quantities(elements), QUANTITY_COLUMNS),
+        "audit_issues.csv": (audit_issues, AUDIT_COLUMNS),
+        "summary.csv": (snapshot_summary_rows(elements, audit_issues), SUMMARY_COLUMNS),
+    }
+
+
+def snapshot_csv_texts(raw_snapshot):
+    return _texts(snapshot_csv_tables(raw_snapshot))
+
+
+def comparison_csv_tables(result):
+    return {
+        "quantity_deltas.csv": (result.get("quantity_deltas") or [], DELTA_COLUMNS),
+        "element_changes.csv": (flattened_change_rows(result), CHANGE_COLUMNS),
     }
 
 
 def comparison_csv_texts(result):
-    return {
-        "quantity_deltas.csv": csv_text(result.get("quantity_deltas") or [], DELTA_COLUMNS),
-        "element_changes.csv": csv_text(flattened_change_rows(result), CHANGE_COLUMNS),
-    }
+    return _texts(comparison_csv_tables(result))

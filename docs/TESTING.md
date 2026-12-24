@@ -31,6 +31,8 @@ pyRevit runs the button scripts on IronPython 2.7 by default. `tests/run_ironpyt
 ipy.exe tests/run_ironpython.py
 ```
 
+`tests/fixtures/ironpython_2_7_12_package.json` holds a snapshot package as that engine wrote it, so the tests on CPython also read a package from the other engine. After a change of the package format, write it again with `ipy.exe tests/run_ironpython.py --record-package`.
+
 CI does this in the `ironpython-core` job with the public IronPython 2.7.12 package, pinned by SHA-512. It is needed for this check only and is not part of the extension. pyRevit ships its own build of 2.7.12, so the job checks the language level and standard library, not the pyRevit engine itself. The repository, installer, release and CLI tests need Python 3 and are left out.
 
 ## Golden fixtures

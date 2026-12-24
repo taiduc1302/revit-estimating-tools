@@ -63,6 +63,18 @@ class ComparisonExportTests(unittest.TestCase):
         folder = write_revision_comparison(self.root, self.result, created_at="2026-09-15T00:00:00Z")
         self.assertNotIn("DERIVED_EVIDENCE_MISMATCH", [item["code"] for item in validate_comparison_folder(folder)])
 
+    def test_recomputation_allows_the_last_digit_of_a_number_and_nothing_more(self):
+        # IronPython reads some decimal numbers one last binary digit away from CPython.
+        before = self.result["quantity_deltas"][0]["current_quantity"]
+        self.assertTrue(before)
+        codes = []
+        for index, factor in enumerate((1 + 1e-15, 1 + 1e-7)):
+            self.result["quantity_deltas"][0]["current_quantity"] = before * factor
+            self.assertNotEqual(before * factor, before)
+            folder = self._write("2026-09-15T00:00:0%dZ" % index)
+            codes.append([item["code"] for item in validate_comparison_folder(folder)])
+        self.assertEqual(codes, [[], ["COMPARISON_RECOMPUTATION_MISMATCH"]])
+
     def test_comparison_validator_detects_output_tampering(self):
         folder = self._write()
         path = os.path.join(folder, "quantity_deltas.csv")

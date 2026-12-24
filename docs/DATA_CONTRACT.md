@@ -115,7 +115,9 @@ Category specs are cached for the duration of the command so per-element audit r
 - `source_scope_key` is present for stable revision comparison;
 - manifest/snapshot element and audit counts agree with exported records;
 - manifest identity/status metadata agrees with hashed raw snapshot metadata;
-- `elements.csv`, `quantities.csv`, `audit_issues.csv`, and `summary.csv` are recomputed from `raw_snapshot.json` and must match exactly, so merely changing a CSV and updating its hash is not sufficient.
+- `elements.csv`, `quantities.csv`, `audit_issues.csv`, and `summary.csv` are recomputed from `raw_snapshot.json` and must match, so merely changing a CSV and updating its hash is not sufficient.
+
+Rows, columns and texts must match exactly. Numbers are compared by value, because IronPython 2.7 in Revit and CPython write the same number with different digits: two decimal numbers are the same when they differ by less than 1 part in 10^11 (for values below 1: by less than 10^-11). The same rule holds for `revision_diff.json` against its recomputed result. Every file still has to match its hash in the manifest exactly.
 
 JSON and CSV files are UTF-8 with LF line ends on every system. A line break inside a text value is kept as it is.
 

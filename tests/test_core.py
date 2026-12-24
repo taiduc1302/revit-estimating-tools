@@ -21,7 +21,7 @@ from revit_estimating.hashing import sha256_text, sha256_file
 from revit_estimating.logging_utils import write_run_log
 from revit_estimating.normalization import length_ft_to_m, area_sqft_to_sqm, volume_cuft_to_cum
 from revit_estimating.package import create_estimating_package
-from revit_estimating.serialization import canonical_json, read_json, read_text, write_json, write_csv, write_text
+from revit_estimating.serialization import canonical_json, read_json, read_text, same_values, write_json, write_csv, write_text
 from revit_estimating.snapshot import write_snapshot_package
 from revit_estimating.manifest import build_manifest
 from revit_estimating.utils import is_number
@@ -48,6 +48,23 @@ def element(key="HOST:u1", unique_id="u1", length=10.0, material="PVC", mark="P-
         },
         "fingerprints": {},
     }
+
+
+IRONPYTHON_PACKAGE = os.path.join(ROOT, "tests", "fixtures", "ironpython_2_7_12_package.json")
+
+
+def record_ironpython_package():
+    """Write the fixture again: ipy.exe tests/run_ironpython.py --record-package"""
+    item = element(length=1234567.123457, location={"x_m": 0.1, "y_m": 2.0 / 3.0, "z_m": -0.3})
+    item["quantities"]["raw_length_ft"] = 1234567.123457 / 0.3048
+    issue = {"issue_id": "1", "severity": "HIGH", "message": u"Not valid.\r\nParameter name: id", "values": {"ratio": 1.0 / 3.0}}
+    manifest = build_manifest("Test", {}, 1, 1, extraction_config={"categories": category_config_evidence()}, created_at="2026-09-15T00:00:00Z")
+    root = tempfile.mkdtemp()
+    try:
+        folder = write_snapshot_package(root, manifest, [item], [issue])
+        write_json(IRONPYTHON_PACKAGE, dict((name, read_text(os.path.join(folder, name))) for name in os.listdir(folder)))
+    finally:
+        shutil.rmtree(root)
 
 
 def snapshot(elements, schema_version="0.1"):
@@ -288,6 +305,13 @@ class SerializationTests(unittest.TestCase):
         finally:
             shutil.rmtree(root)
 
+    def test_same_values_allows_only_the_last_digits_of_a_float(self):
+        for left, right in ((0.1, 0.1 + 2e-17), (1234567.123457, 1234567.12346), (1.0, 1), ({"a": [0.3]}, {"a": [0.1 + 0.2]})):
+            self.assertTrue(same_values(left, right), (left, right))
+        for left, right in ((0.1, 0.1001), (0.0, None), (1.0, "1.0"), (10 ** 15, 10 ** 15 + 1),
+                            ({"a": 1.0}, {"b": 1.0}), ([1.0], [1.0, 1.0]), ("a", "b")):
+            self.assertFalse(same_values(left, right), (left, right))
+
     def test_line_breaks_inside_a_text_survive_the_file(self):
         root = tempfile.mkdtemp()
         try:
@@ -498,6 +522,35 @@ class PackageTests(unittest.TestCase):
         issue = {"issue_id": "1", "severity": "HIGH", "message": u"Not valid.\r\nParameter name: id"}
         folder = write_snapshot_package(self.root, manifest, [element()], [issue])
         self.assertEqual(validate_snapshot_folder(folder), [])
+
+    def _ironpython_package(self, change=None):
+        """The files as IronPython 2.7.12 wrote them; it formats numbers in another way than CPython."""
+        folder = os.path.join(self.root, "from_ironpython")
+        os.mkdir(folder)
+        files = read_json(IRONPYTHON_PACKAGE)
+        if change:
+            name, old, new = change
+            self.assertIn(old, files[name])
+            files[name] = files[name].replace(old, new)
+            manifest = json.loads(files["manifest.json"])
+            manifest["evidence_hashes"][name] = sha256_text(files[name])
+            files["manifest.json"] = canonical_json(manifest)
+        for name in files:
+            write_text(os.path.join(folder, name), files[name])
+        return folder
+
+    def test_package_written_by_ironpython_is_valid_on_every_engine(self):
+        folder = self._ironpython_package()
+        self.assertEqual(validate_snapshot_folder(folder), [])
+        self.assertTrue(os.path.isfile(create_estimating_package(folder)))
+
+    def test_changed_number_or_text_in_an_ironpython_package_is_still_found(self):
+        for change in (("elements.csv", "0.66666666666666663", "0.66666666"), ("elements.csv", "PVC 300", "PVC 301"),
+                       ("quantities.csv", "1234567.12346", "1234567.1236"), ("quantities.csv", ",1\n", ",2\n")):
+            folder = self._ironpython_package(change)
+            self.assertEqual([(item["code"], item["values"].get("file")) for item in validate_snapshot_folder(folder)],
+                             [("DERIVED_EVIDENCE_MISMATCH", change[0])], change)
+            shutil.rmtree(folder)
 
     def test_snapshot_validator_detects_unsupported_schema(self):
         folder = self._build_snapshot()

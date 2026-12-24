@@ -6,8 +6,8 @@ import os
 
 from . import SCHEMA_VERSION
 from .hashing import sha256_file
-from .serialization import read_json, read_text
-from .evidence import snapshot_csv_texts, comparison_csv_texts
+from .serialization import csv_matches, csv_text, read_json, read_text, same_values
+from .evidence import snapshot_csv_tables, comparison_csv_tables
 from .diff import compare_snapshots
 from .utils import to_text
 
@@ -190,8 +190,12 @@ def _validate_optional_hashes(folder, names, expected, findings):
                 findings.append(finding("HASH_MISMATCH", "Evidence hash does not match manifest.", {"file": name, "declared": declared, "actual": actual}))
 
 
-def _validate_derived_evidence(folder, expected_texts, findings):
-    for name in sorted(expected_texts.keys()):
+def _with_texts(tables):
+    return dict((name, (csv_text(rows, columns), rows, columns)) for name, (rows, columns) in tables.items())
+
+
+def _validate_derived_evidence(folder, expected, findings):
+    for name in sorted(expected.keys()):
         path = os.path.join(folder, name)
         if not os.path.isfile(path):
             continue
@@ -200,7 +204,8 @@ def _validate_derived_evidence(folder, expected_texts, findings):
         except Exception as exc:
             findings.append(finding("DERIVED_EVIDENCE_READ_FAILED", "Derived evidence file could not be read.", {"file": name, "error": to_text(exc)}))
             continue
-        if actual != expected_texts[name]:
+        text, rows, columns = expected[name]
+        if actual != text and not csv_matches(actual, rows, columns):
             findings.append(finding(
                 "DERIVED_EVIDENCE_MISMATCH",
                 "Derived evidence does not match its authoritative JSON source.",
@@ -280,7 +285,7 @@ def _validate_comparison_recomputation(manifest, result, findings):
             {"error": to_text(exc)},
         ))
         return
-    if recomputed != result:
+    if not same_values(recomputed, result):
         findings.append(finding(
             "COMPARISON_RECOMPUTATION_MISMATCH",
             "revision_diff.json does not match a fresh comparison of the recorded input snapshots.",
@@ -387,7 +392,7 @@ def validate_snapshot_folder(folder):
 
     if elements_valid and audit_issues_valid:
         try:
-            derived_snapshot = snapshot_csv_texts(snapshot)
+            derived_snapshot = _with_texts(snapshot_csv_tables(snapshot))
         except Exception as exc:
             findings.append(finding(
                 "DERIVED_EVIDENCE_RECOMPUTATION_FAILED",
@@ -493,7 +498,7 @@ def validate_comparison_folder(folder, verify_inputs=True):
     _validate_comparison_manifest_contract(manifest, findings)
     _validate_declared_hashes(folder, COMPARISON_EVIDENCE_FILES, manifest.get("evidence_hashes"), findings)
     try:
-        derived_comparison = comparison_csv_texts(result)
+        derived_comparison = _with_texts(comparison_csv_tables(result))
     except Exception as exc:
         findings.append(finding(
             "DERIVED_EVIDENCE_RECOMPUTATION_FAILED",

@@ -7,7 +7,10 @@ import json
 import os
 import re
 
-from .utils import to_text, text_type, binary_type
+from .utils import is_number, to_text, text_type, binary_type
+
+NUMBER_TOLERANCE = 1e-11
+_CSV_CELL = re.compile(u'("[^"]*(?:""[^"]*)*"|[^",\\n]*)([,\\n])')
 
 
 def ensure_dir(path):
@@ -78,6 +81,51 @@ def csv_text(rows, columns):
     for row in rows:
         lines.append(u",".join([_csv_cell(row.get(column)) for column in columns]))
     return u"\n".join(lines) + u"\n"
+
+
+def same_values(left, right):
+    """Equal, apart from the last digits of a floating-point number.
+
+    IronPython 2.7 and CPython write and read the same number differently: 0.92903000000000002
+    against 0.92903, twelve digits in a CSV total, now and then another last binary digit.
+    """
+    if isinstance(left, dict) and isinstance(right, dict):
+        return set(left) == set(right) and all(same_values(left[key], right[key]) for key in left)
+    if isinstance(left, (list, tuple)) and isinstance(right, (list, tuple)):
+        return len(left) == len(right) and all(same_values(a, b) for a, b in zip(left, right))
+    if isinstance(left, float) or isinstance(right, float):
+        if all(is_number(value) and not isinstance(value, (text_type, binary_type)) for value in (left, right)):
+            return abs(left - right) <= NUMBER_TOLERANCE * max(1.0, abs(left), abs(right))
+    return left == right
+
+
+def _cell_matches(cell, value):
+    if cell == _csv_cell(value):
+        return True
+    if not isinstance(value, (float, dict, list, tuple)):
+        return False
+    if cell.startswith(u'"'):
+        cell = cell[1:-1].replace(u'""', u'"')
+    try:
+        return same_values(json.loads(cell, parse_constant=_reject_non_finite_json), value)
+    except ValueError:
+        return False
+
+
+def csv_matches(text, rows, columns):
+    """True when the text holds exactly these rows; only numbers may be written in another way."""
+    header = csv_text([], columns)
+    if not text.startswith(header):
+        return False
+    position = len(header)
+    for row in rows:
+        for index, column in enumerate(columns):
+            match = _CSV_CELL.match(text, position)
+            end = u"\n" if index == len(columns) - 1 else u","
+            if match is None or match.group(2) != end or not _cell_matches(match.group(1), row.get(column)):
+                return False
+            position = match.end()
+    return position == len(text)
 
 
 def write_csv(path, rows, columns):
