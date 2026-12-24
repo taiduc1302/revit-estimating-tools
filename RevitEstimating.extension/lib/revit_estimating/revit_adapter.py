@@ -176,7 +176,7 @@ def _selected_parameters(element, type_element, doc):
         "description": first_text(items, doc, ["ALL_MODEL_DESCRIPTION"], ["Description"]),
         "comments": first_text([element], doc, ["ALL_MODEL_INSTANCE_COMMENTS"], ["Comments"]),
         "type_comments": first_text([type_element], doc, ["ALL_MODEL_TYPE_COMMENTS"], ["Type Comments"]),
-        "assembly_code": first_text(items, doc, ["UNIFORMAT_CODE"], ["Assembly Code"]),
+        "assembly_code": first_text(items, doc, ["UNIFORMAT_CODE", "ASSEMBLY_CODE"], ["Assembly Code"]),
         "keynote": first_text(items, doc, ["KEYNOTE_PARAM"], ["Keynote"]),
         "model": first_text(items, doc, ["ALL_MODEL_MODEL"], ["Model"]),
     }

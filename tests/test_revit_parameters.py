@@ -91,6 +91,13 @@ class UnsetValueTests(unittest.TestCase):
             self.assertEqual(dto["phase_demolished"], str(value))
             self.assertIn("DEMOLISHED_ELEMENT", rules(dto))
 
+    def test_assembly_code_is_read_under_its_old_and_its_new_api_name(self):
+        # The API packages up to 2025 call it UNIFORMAT_CODE, those from 2026 on ASSEMBLY_CODE.
+        # Without the display name the result must not depend on an English Revit.
+        for name in ("UNIFORMAT_CODE", "ASSEMBLY_CODE"):
+            dto = extract(stand_in.Element(10, "Wall", {name: stand_in.text("B2010")}), WALLS)
+            self.assertEqual(dto["parameters"]["assembly_code"], "B2010", name)
+
     def test_zero_quantity_is_a_value_and_does_not_fall_through(self):
         element = stand_in.Element(10, "Wall", {"HOST_AREA_COMPUTED": stand_in.number(0.0)},
                                    {"Area": stand_in.number(50.0)})

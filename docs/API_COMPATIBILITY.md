@@ -24,12 +24,23 @@ The extension contract tests intentionally reject a Python 3 shebang on these co
 
 The adapter parameter set is maintained against current Revit references. Compatibility-critical MEP identifiers including `RBS_PIPE_MATERIAL_PARAM`, `RBS_CTC_SERVICE_TYPE`, `RBS_CABLETRAYCONDUIT_SYSTEM_TYPE`, `RBS_CABLETRAYCONDUITRUN_LENGTH_PARAM`, and `RBS_DUCT_SIZE_FORMATTED_PARAM` were also confirmed in the Revit 2021.1 BuiltInParameter enumeration.
 
+### Names checked against the API packages for 2021 to 2027
+
+On 2026-12-24 every parameter name listed in `tests/revit_stand_in.py` and every category in `config/categories.json` was searched in the reference assemblies `Nice3point.Revit.Api.RevitAPI` 2021.1.100, 2022.1.80, 2023.1.90, 2024.3.60, 2025.0.2, 2025.4.60, 2026.0.4, 2026.4.10 and 2027.4.0. All names exist in all of them, with one exception: the Assembly Code is `UNIFORMAT_CODE` up to 2025.4.60 and `ASSEMBLY_CODE` from 2026.0.4 on. The adapter asks for both.
+
+This check was done once by hand. The tests only make sure that the adapter asks for no name outside that list. A name that exists says nothing about the value Revit returns.
+
 The following parameters are used by the adapter:
 
 ### Project metadata
 
 - `PROJECT_NAME`
 - `PROJECT_NUMBER`
+
+### Phases
+
+- `PHASE_CREATED`
+- `PHASE_DEMOLISHED`
 
 ### Identity/context and level fallbacks
 
@@ -78,7 +89,7 @@ The following parameters are used by the adapter:
 - `ALL_MODEL_INSTANCE_COMMENTS`
 - `ALL_MODEL_TYPE_COMMENTS`
 - `ALL_MODEL_MODEL`
-- `UNIFORMAT_CODE`
+- `UNIFORMAT_CODE` (up to Revit 2025) and `ASSEMBLY_CODE` (the same parameter since Revit 2026)
 - `KEYNOTE_PARAM`
 
 ## Important limitations
