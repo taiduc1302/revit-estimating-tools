@@ -27,7 +27,7 @@ MODULES = (
 
 def main():
     print("Engine: %s" % sys.version.replace("\n", " "))
-    if "IronPython" not in sys.version or sys.version_info[:2] != (2, 7):
+    if sys.platform != "cli" or sys.version_info[:2] != (2, 7):  # sys.version of 2.7.12 does not say IronPython
         print("This check is only meaningful on IronPython 2.7.")
         return 2
     suite = unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromName(name) for name in MODULES)

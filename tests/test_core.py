@@ -24,6 +24,7 @@ from revit_estimating.package import create_estimating_package
 from revit_estimating.serialization import canonical_json, read_json, write_json, write_csv
 from revit_estimating.snapshot import write_snapshot_package
 from revit_estimating.manifest import build_manifest
+from revit_estimating.utils import is_number
 from revit_estimating.validation import validate_snapshot_folder, validate_snapshot_input_file, validation_passed
 
 
@@ -54,6 +55,13 @@ def snapshot(elements, schema_version="0.1"):
 
 
 class NormalizationTests(unittest.TestCase):
+    def test_empty_values_are_not_numbers_on_any_engine(self):
+        # On IronPython 2.7.12 float() of these raises SystemError and AttributeError, not TypeError.
+        for value in (None, True, "", "a", [], {}, object(), float("nan"), float("inf")):
+            self.assertFalse(is_number(value), repr(value))
+        for value in (0, 2, 1.5, "2.5"):
+            self.assertTrue(is_number(value), repr(value))
+
     def test_length(self):
         self.assertAlmostEqual(length_ft_to_m(1.0), 0.3048)
 

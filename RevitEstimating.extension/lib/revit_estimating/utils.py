@@ -29,11 +29,13 @@ def to_text(value):
 
 
 def is_number(value):
-    if isinstance(value, bool):
+    # IronPython 2.7.12, the engine of pyRevit, does not answer with TypeError here:
+    # float(None) is a SystemError, float([]) and float({}) are an AttributeError.
+    if value is None or isinstance(value, bool):
         return False
     try:
         number = float(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, AttributeError):
         return False
     return not (math.isnan(number) or math.isinf(number))
 
