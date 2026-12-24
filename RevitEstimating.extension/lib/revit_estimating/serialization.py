@@ -47,6 +47,14 @@ def read_text(path):
         return stream.read()
 
 
+def without_windows_line_ends(text):
+    """Undo text mode on Windows, with which earlier versions wrote: it put a CR before every LF, inside values too.
+
+    One LF without a CR shows that the file was written without it; the text is then returned unchanged.
+    """
+    return text.replace(u"\r\n", u"\n") if text.count(u"\n") == text.count(u"\r\n") else text
+
+
 def _reject_non_finite_json(value):
     raise ValueError("Non-finite JSON number is not allowed: %s" % value)
 

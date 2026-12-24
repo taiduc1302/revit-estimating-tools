@@ -14,7 +14,7 @@ if LIB not in sys.path:
 from revit_estimating.comparison_export import write_revision_comparison
 from revit_estimating.diff import compare_snapshots
 from revit_estimating.hashing import sha256_file
-from revit_estimating.serialization import read_json, write_json, write_text
+from revit_estimating.serialization import read_json, read_text, write_json, write_text
 from revit_estimating.evidence import comparison_csv_texts
 from revit_estimating.validation import validate_comparison_folder, validation_passed
 
@@ -62,6 +62,17 @@ class ComparisonExportTests(unittest.TestCase):
             {"field": "parameters.comments", "before": u"one", "after": u"one\r\ntwo"})
         folder = write_revision_comparison(self.root, self.result, created_at="2026-09-15T00:00:00Z")
         self.assertNotIn("DERIVED_EVIDENCE_MISMATCH", [item["code"] for item in validate_comparison_folder(folder)])
+
+    def test_comparison_with_windows_line_ends_from_an_earlier_version_is_valid(self):
+        folder = self._write()
+        manifest_path = os.path.join(folder, "comparison_manifest.json")
+        manifest = read_json(manifest_path)
+        for name in manifest["evidence_hashes"]:
+            path = os.path.join(folder, name)
+            write_text(path, read_text(path).replace(u"\n", u"\r\n"))
+            manifest["evidence_hashes"][name] = sha256_file(path)
+        write_json(manifest_path, manifest)
+        self.assertEqual(validate_comparison_folder(folder), [])
 
     def test_recomputation_allows_the_last_digit_of_a_number_and_nothing_more(self):
         # IronPython reads some decimal numbers one last binary digit away from CPython.

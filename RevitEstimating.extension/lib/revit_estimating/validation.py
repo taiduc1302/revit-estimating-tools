@@ -6,7 +6,7 @@ import os
 
 from . import SCHEMA_VERSION
 from .hashing import sha256_file
-from .serialization import csv_matches, csv_text, read_json, read_text, same_values
+from .serialization import csv_matches, csv_text, read_json, read_text, same_values, without_windows_line_ends
 from .evidence import snapshot_csv_tables, comparison_csv_tables
 from .diff import compare_snapshots
 from .utils import to_text
@@ -201,7 +201,7 @@ def _validate_derived_evidence(folder, expected, findings):
         if not os.path.isfile(path):
             continue
         try:
-            actual = read_text(path)
+            actual = without_windows_line_ends(read_text(path))
         except Exception as exc:
             findings.append(finding("DERIVED_EVIDENCE_READ_FAILED", "Derived evidence file could not be read.", {"file": name, "error": to_text(exc)}))
             continue

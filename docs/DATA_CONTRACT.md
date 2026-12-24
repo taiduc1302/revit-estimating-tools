@@ -121,7 +121,7 @@ Category specs are cached for the duration of the command so per-element audit r
 
 Rows, columns and texts must match exactly. Numbers are compared by value, because IronPython 2.7 in Revit and CPython write the same number with different digits: two decimal numbers are the same when they differ by less than 1 part in 10^11 (for values below 1: by less than 10^-11). The same rule holds for `revision_diff.json` against its recomputed result. Every file still has to match its hash in the manifest exactly.
 
-JSON and CSV files are UTF-8 with LF line ends on every system. A line break inside a text value is kept as it is.
+JSON and CSV files are UTF-8 with LF line ends on every system. A line break inside a text value is kept as it is. Earlier versions wrote CR LF on Windows. Such a package stays valid as it is: when every LF in a CSV file has a CR before it, those CRs are ignored in the comparison with the JSON source. A file with mixed line ends is not such a file and is refused.
 
 Use `python tools/revit_estimating.py validate <snapshot-folder>` or the focused `tools/validate_snapshot.py` command.
 

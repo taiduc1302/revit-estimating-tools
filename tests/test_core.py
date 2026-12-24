@@ -523,6 +523,38 @@ class PackageTests(unittest.TestCase):
         folder = write_snapshot_package(self.root, manifest, [element()], [issue])
         self.assertEqual(validate_snapshot_folder(folder), [])
 
+    def _package_with_windows_line_ends(self, change=lambda name, text: text):
+        """The files as the tool wrote them on Windows until December 2026: a CR before every LF, inside values too."""
+        manifest = build_manifest("Test", {}, 1, 1, extraction_config={"categories": category_config_evidence()}, created_at="2026-09-15T00:00:00Z")
+        issue = {"issue_id": "1", "severity": "HIGH", "message": u"Not valid.\r\nParameter name: id\nline\rend"}
+        folder = write_snapshot_package(self.root, manifest, [element(length=10.0 / 3.0)], [issue])
+        manifest = read_json(os.path.join(folder, "manifest.json"))
+        for name in ("raw_snapshot.json", "elements.csv", "quantities.csv", "audit_issues.csv", "summary.csv"):
+            path = os.path.join(folder, name)
+            write_text(path, change(name, read_text(path).replace(u"\n", u"\r\n")))
+            manifest["evidence_hashes"][name] = sha256_file(path)
+        write_text(os.path.join(folder, "manifest.json"), canonical_json(manifest).replace(u"\n", u"\r\n"))
+        return folder
+
+    def test_package_with_windows_line_ends_from_an_earlier_version_is_valid(self):
+        folder = self._package_with_windows_line_ends()
+        self.assertEqual(validate_snapshot_folder(folder), [])
+        self.assertTrue(validation_passed(validate_snapshot_input_file(os.path.join(folder, "raw_snapshot.json"))))
+        self.assertTrue(os.path.isfile(create_estimating_package(folder)))
+
+    def test_any_other_difference_in_a_package_with_windows_line_ends_is_still_found(self):
+        for old, new in ((u"Not valid.", u"Valid."), (u"id\r\nline", u"id\nline"), (u"id\r\nline", u"id line"),
+                         (u".\r\r\n", u".\r\n"), (u"line\rend", u"line\r\nend"), (u"values\r\n", u"values\n")):
+            def change(name, text):
+                if name != "audit_issues.csv":
+                    return text
+                self.assertEqual(text.count(old), 1)
+                return text.replace(old, new)
+            folder = self._package_with_windows_line_ends(change)
+            self.assertEqual([(item["code"], item["values"].get("file")) for item in validate_snapshot_folder(folder)],
+                             [("DERIVED_EVIDENCE_MISMATCH", "audit_issues.csv")], (old, new))
+            shutil.rmtree(folder)
+
     def _ironpython_package(self, change=None):
         """The files as IronPython 2.7.12 wrote them; it formats numbers in another way than CPython."""
         folder = os.path.join(self.root, "from_ironpython")
