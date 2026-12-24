@@ -70,7 +70,7 @@ Automated tests do not replace a Revit test. Before calling a release production
 5. Revit internal units normalize correctly against known measurements;
 6. link-instance transforms produce sensible host-coordinate locations;
 7. unloaded links are flagged;
-8. snapshot files open, hashes validate, derived CSVs recompute exactly, and embedded `categories_config.json` matches extraction provenance;
+8. snapshot files open, hashes validate, derived CSVs recompute from the JSON (numbers equal by value, everything else exactly), and embedded `categories_config.json` matches extraction provenance;
 9. two controlled revisions produce expected added/removed/modified results and comparison recomputation matches `revision_diff.json`;
 10. `Save As` / filename changes preserve host element identity;
 11. repeated instances of one linked model stay distinct;
