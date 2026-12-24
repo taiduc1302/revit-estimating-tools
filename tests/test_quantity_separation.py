@@ -21,7 +21,7 @@ from revit_estimating.manifest import build_manifest
 from revit_estimating.revit_adapter import extract_element
 from revit_estimating.serialization import csv_text, read_json, write_json, write_text
 from revit_estimating.snapshot import build_raw_snapshot, write_snapshot_package
-from revit_estimating.validation import validate_comparison_folder, validate_snapshot_folder
+from revit_estimating.validation import validate_comparison_folder, validate_snapshot_folder, validate_snapshot_input_file
 
 WALLS = {"name": "Walls", "primary_quantity": "AREA"}
 SEPARATING_COLUMNS = ["phase_created", "phase_demolished", "design_option"]
@@ -129,6 +129,17 @@ class OldLayoutTests(unittest.TestCase):
                      csv_text(result["quantity_deltas"], old_columns))
         codes = [item["code"] for item in validate_comparison_folder(folder)]
         self.assertEqual(codes, ["DERIVED_EVIDENCE_MISMATCH"])
+
+    def test_standalone_snapshot_with_unset_ids_as_text_is_rejected(self):
+        old = dict(wall(10), phase_demolished="-1")
+        # Without the check one unchanged wall gives two differences.
+        self.assertEqual(sorted(row["delta"] for row in quantity_delta([old], [wall(10)])), [-9.290304, 9.290304])
+        codes = {}
+        for name, element in (("new", wall(10)), ("old", old), ("level", dict(wall(10), level="-1"))):
+            path = os.path.join(self.root, name + ".json")
+            write_json(path, build_raw_snapshot({"schema_version": "0.1"}, [element], []))
+            codes[name] = [item["code"] for item in validate_snapshot_input_file(path, allow_standalone=True)]
+        self.assertEqual(codes, {"new": [], "old": ["SNAPSHOT_UNSET_IDS_AS_TEXT"], "level": []})
 
 
 if __name__ == "__main__":

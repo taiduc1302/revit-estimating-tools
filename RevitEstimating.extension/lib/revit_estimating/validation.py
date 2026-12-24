@@ -18,6 +18,10 @@ COMPARISON_REQUIRED_FILES = ("comparison_manifest.json", "revision_diff.json", "
 COMPARISON_EVIDENCE_FILES = COMPARISON_REQUIRED_FILES[1:]
 EXPECTED_STATUS = "NOT_ESTIMATOR_VALIDATED"
 EXPECTED_TOOL = "Revit Estimating Tools"
+# Older extractions wrote an unset Revit id as this text. Listed are the id fields that are part of a
+# quantity row. Level is left out: it is no part of a row, and a level can really be named "-1".
+UNSET_ID_TEXT = "-1"
+UNSET_ID_FIELDS = ("system", "material", "phase_created", "phase_demolished")
 
 
 def finding(code, message, values=None):
@@ -298,6 +302,24 @@ def snapshot_input_package_status(path):
     return "VALID_PACKAGE" if validation_passed(validate_snapshot_folder(folder)) else "INVALID_PACKAGE"
 
 
+def _unset_id_findings(path):
+    """Refuse an old raw snapshot: the same wall would show as a decrease in one row and an increase in another."""
+    findings = []
+    snapshot = _read_json_object(path, "SNAPSHOT_INVALID", findings) or {}
+    elements = snapshot.get("elements")
+    fields = set()
+    for element in elements if isinstance(elements, list) else []:
+        if isinstance(element, dict):
+            fields.update(name for name in UNSET_ID_FIELDS if to_text(element.get(name)).strip() == UNSET_ID_TEXT)
+    if fields:
+        findings.append(finding(
+            "SNAPSHOT_UNSET_IDS_AS_TEXT",
+            "The snapshot holds unset Revit ids as the text -1. An older version wrote it; extract the model again.",
+            {"path": path, "fields": sorted(fields)},
+        ))
+    return findings
+
+
 def validate_snapshot_input_file(path, allow_standalone=False):
     absolute = os.path.abspath(path)
     if not os.path.isfile(absolute):
@@ -309,7 +331,7 @@ def validate_snapshot_input_file(path, allow_standalone=False):
     if status == "INVALID_PACKAGE":
         return validate_snapshot_folder(os.path.dirname(absolute))
     if allow_standalone:
-        return []
+        return _unset_id_findings(absolute)
     return [finding(
         "SNAPSHOT_PACKAGE_REQUIRED",
         "Snapshot comparison requires raw_snapshot.json from an intact validated snapshot package.",
