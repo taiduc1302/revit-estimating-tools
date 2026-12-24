@@ -15,12 +15,16 @@ ELEMENT_COLUMNS = [
     "quantity_aggregation_excluded", "quantities", "parameters", "fingerprints"
 ]
 AUDIT_COLUMNS = ["issue_id", "severity", "rule_id", "source_document", "element_key", "element_id", "category", "message", "values"]
-QUANTITY_COLUMNS = ["source_document", "category", "family", "type", "system", "material", "size", "unit", "quantity", "element_count"]
+QUANTITY_COLUMNS = [
+    "source_document", "category", "family", "type", "system", "material", "size",
+    "phase_created", "phase_demolished", "design_option", "unit", "quantity", "element_count"
+]
 SUMMARY_COLUMNS = ["metric", "value"]
 
 DELTA_COLUMNS = [
     "source_scope_key", "source_document", "baseline_source_document", "current_source_document",
-    "category", "family", "type", "system", "material", "size", "unit",
+    "category", "family", "type", "system", "material", "size",
+    "phase_created", "phase_demolished", "design_option", "unit",
     "baseline_quantity", "current_quantity", "delta"
 ]
 CHANGE_COLUMNS = [

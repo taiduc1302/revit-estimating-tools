@@ -228,6 +228,10 @@ A technically available Revit parameter is not automatically the correct estimat
 
 Built-in Revit parameters are preferred, but several final fallback lookups use English display names such as `Material`, `Level`, and `System Type`. Phase heuristics for identifying an existing phase also use English text. Non-English Revit/model conventions require live validation.
 
+### Phases and design options are separated, not interpreted
+
+Quantity totals and revision deltas keep each created phase, demolished phase and design option in rows of their own. They do not say which phase counts as new work, and options with the same name in two option sets share a row. The estimator chooses the rows that belong to the price.
+
 ### Material semantics vary by Revit category
 
 A single `material` field is useful for estimating grouping but does not represent all compound-layer, painted-material, hosted-family, or multi-material cases. Walls/floors and complex families may need a material-breakdown feature in a later version.

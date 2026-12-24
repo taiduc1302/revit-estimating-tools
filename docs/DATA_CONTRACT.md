@@ -45,6 +45,25 @@ Text fields are read from an ordered list of Revit parameters (see `docs/API_COM
 - `M3` — cubic metres
 - `EA` — count / each
 
+## Quantity totals: phases and design options
+
+`quantities.csv` and `quantity_deltas.csv` group by `phase_created`, `phase_demolished` and `design_option`, next to category, type, system, material, size and unit. Demolished, existing and design-option elements therefore have rows of their own and never add up with new work. Nothing is left out: the rows are separated, not filtered.
+
+How to read a row:
+
+- `phase_demolished` is filled: the element is demolished in that phase. The quantity is demolition, not new work.
+- `design_option` is filled: the element belongs to that option only. Elements of the main model have no option. Do not add rows of alternative options together.
+- `phase_created` shows when the element is built. Whether that phase counts as existing is for the reader to decide: the totals carry the phase name as Revit gives it and do not translate it into a status.
+
+Limits:
+
+- Only the audit note `EXISTING_PHASE` guesses from the name, and it knows English phase names only ("existing"). The totals do not depend on it.
+- The option set is not extracted. Options with the same name in two option sets share a row.
+- Renaming a phase or option between two revisions shows as a decrease in one row and the same increase in another.
+- An element that is demolished, or moved into an option, between two revisions shows as a decrease in its old row and an increase in its new one, not as a zero change.
+
+Packages written before these columns existed are rejected: their CSV files no longer match the recomputed ones (`DERIVED_EVIDENCE_MISMATCH` for `quantities.csv` or `quantity_deltas.csv`). Extract the model again. This is intended, because those snapshots can also hold unset ids as the text `-1`. `schema_version` stays `0.1`: the format of `raw_snapshot.json` did not change, and no version with the old layout was released.
+
 ## Revision input trust
 
 The pyRevit Compare Revision command requires both inputs to be `raw_snapshot.json` files inside intact snapshot packages that pass `validate_snapshot_folder()`. A tampered, partial, moved-alone, or orphaned raw snapshot is rejected before comparison. The offline CLI uses the same default; `--allow-standalone` exists only for fixtures/development and is recorded in comparison evidence as `STANDALONE_UNVERIFIED`.

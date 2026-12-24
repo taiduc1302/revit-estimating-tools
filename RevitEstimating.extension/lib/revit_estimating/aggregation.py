@@ -10,6 +10,20 @@ def _excluded_from_quantity_aggregation(element):
     return bool(element.get("quantity_aggregation_excluded"))
 
 
+def _work_labels(element):
+    """Phases and design option as Revit names them.
+
+    They are part of every total, so demolition, existing work and alternative
+    options never add up with new work. Raw names are used on purpose: deciding
+    "existing" or "new" from a phase name would be a guess.
+    """
+    return (
+        to_text(element.get("phase_created")),
+        to_text(element.get("phase_demolished")),
+        to_text(element.get("design_option")),
+    )
+
+
 def aggregation_key(element):
     return (
         to_text(element.get("source_document")),
@@ -19,8 +33,7 @@ def aggregation_key(element):
         to_text(element.get("system")),
         to_text(element.get("material")),
         size_label(element),
-        to_text(element.get("primary_quantity_unit")),
-    )
+    ) + _work_labels(element) + (to_text(element.get("primary_quantity_unit")),)
 
 
 def aggregate_primary_quantities(elements):
@@ -42,7 +55,8 @@ def aggregate_primary_quantities(elements):
         result.append({
             "source_document": key[0], "category": key[1], "family": key[2],
             "type": key[3], "system": key[4], "material": key[5],
-            "size": key[6], "unit": key[7],
+            "size": key[6], "phase_created": key[7], "phase_demolished": key[8],
+            "design_option": key[9], "unit": key[10],
             "quantity": rounded(value["quantity"]),
             "element_count": value["element_count"],
         })
@@ -59,8 +73,7 @@ def _revision_aggregation_key(element):
         to_text(element.get("system")),
         to_text(element.get("material")),
         size_label(element),
-        to_text(element.get("primary_quantity_unit")),
-    )
+    ) + _work_labels(element) + (to_text(element.get("primary_quantity_unit")),)
 
 
 def _revision_aggregate(elements):
@@ -102,7 +115,8 @@ def quantity_delta(baseline_elements, current_elements):
             "current_source_document": current_source,
             "category": key[1], "family": key[2],
             "type": key[3], "system": key[4], "material": key[5],
-            "size": key[6], "unit": key[7],
+            "size": key[6], "phase_created": key[7], "phase_demolished": key[8],
+            "design_option": key[9], "unit": key[10],
             "baseline_quantity": rounded(before), "current_quantity": rounded(after),
             "delta": rounded(after - before),
         })

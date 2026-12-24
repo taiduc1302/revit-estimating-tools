@@ -46,10 +46,11 @@ for delta in result.get("quantity_deltas") or []:
     if delta.get("delta"):
         rows.append([
             delta.get("source_document"), delta.get("category"), delta.get("type"), delta.get("system"),
-            delta.get("material"), delta.get("size"), delta.get("baseline_quantity"),
+            delta.get("material"), delta.get("size"), delta.get("phase_created"),
+            delta.get("phase_demolished"), delta.get("design_option"), delta.get("baseline_quantity"),
             delta.get("current_quantity"), delta.get("delta"), delta.get("unit")
         ])
 if rows:
-    output.print_table(rows, columns=["Source", "Category", "Type", "System", "Material", "Size", "Before", "After", "Delta", "Unit"])
+    output.print_table(rows, columns=["Source", "Category", "Type", "System", "Material", "Size", "Phase created", "Phase demolished", "Design option", "Before", "After", "Delta", "Unit"])
 output.print_md("\n**Comparison package:** `%s`" % folder)
 output.print_md("\n> `POSSIBLE_RECREATED` is an inferred match and must be reviewed by an estimator.")
