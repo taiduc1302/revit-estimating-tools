@@ -29,7 +29,8 @@ def canonical_json(data, pretty=True):
 
 
 def write_text(path, content):
-    with io.open(path, "w", encoding="utf-8") as stream:
+    # newline="" here and in read_text: no translation, so a text value keeps its own line breaks.
+    with io.open(path, "w", encoding="utf-8", newline="") as stream:
         stream.write(to_text(content))
 
 
@@ -38,7 +39,7 @@ def write_json(path, data, pretty=True):
 
 
 def read_text(path):
-    with io.open(path, "r", encoding="utf-8-sig") as stream:
+    with io.open(path, "r", encoding="utf-8-sig", newline="") as stream:
         return stream.read()
 
 

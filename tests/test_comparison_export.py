@@ -57,6 +57,12 @@ class ComparisonExportTests(unittest.TestCase):
         findings = validate_comparison_folder(folder)
         self.assertTrue(validation_passed(findings), findings)
 
+    def test_changed_comment_with_a_windows_line_break_keeps_the_package_valid(self):
+        self.result["modified"][0]["changes"].append(
+            {"field": "parameters.comments", "before": u"one", "after": u"one\r\ntwo"})
+        folder = write_revision_comparison(self.root, self.result, created_at="2026-09-15T00:00:00Z")
+        self.assertNotIn("DERIVED_EVIDENCE_MISMATCH", [item["code"] for item in validate_comparison_folder(folder)])
+
     def test_comparison_validator_detects_output_tampering(self):
         folder = self._write()
         path = os.path.join(folder, "quantity_deltas.csv")

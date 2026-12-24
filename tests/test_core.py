@@ -21,7 +21,7 @@ from revit_estimating.hashing import sha256_text, sha256_file
 from revit_estimating.logging_utils import write_run_log
 from revit_estimating.normalization import length_ft_to_m, area_sqft_to_sqm, volume_cuft_to_cum
 from revit_estimating.package import create_estimating_package
-from revit_estimating.serialization import canonical_json, read_json, write_json, write_csv
+from revit_estimating.serialization import canonical_json, read_json, read_text, write_json, write_csv, write_text
 from revit_estimating.snapshot import write_snapshot_package
 from revit_estimating.manifest import build_manifest
 from revit_estimating.utils import is_number
@@ -288,6 +288,16 @@ class SerializationTests(unittest.TestCase):
         finally:
             shutil.rmtree(root)
 
+    def test_line_breaks_inside_a_text_survive_the_file(self):
+        root = tempfile.mkdtemp()
+        try:
+            path = os.path.join(root, "text.csv")
+            for content in (u"a\r\nb\n", u"a\nb\n", u"a\rb\n"):
+                write_text(path, content)
+                self.assertEqual(read_text(path), content)
+        finally:
+            shutil.rmtree(root)
+
     def test_csv_escapes_formula_like_text_but_preserves_numeric_values(self):
         root = tempfile.mkdtemp()
         try:
@@ -454,6 +464,13 @@ class PackageTests(unittest.TestCase):
         codes = set(item["code"] for item in validate_snapshot_folder(folder))
         self.assertIn("DERIVED_EVIDENCE_RECOMPUTATION_FAILED", codes)
         self.assertIn("ELEMENT_INVALID", codes)
+
+    def test_audit_message_with_a_windows_line_break_keeps_the_package_valid(self):
+        # .NET writes "...\r\nParameter name: id" into the text of its argument exceptions.
+        manifest = build_manifest("Test", {}, 1, 1, extraction_config={"categories": category_config_evidence()}, created_at="2026-09-15T00:00:00Z")
+        issue = {"issue_id": "1", "severity": "HIGH", "message": u"Not valid.\r\nParameter name: id"}
+        folder = write_snapshot_package(self.root, manifest, [element()], [issue])
+        self.assertEqual(validate_snapshot_folder(folder), [])
 
     def test_snapshot_validator_detects_unsupported_schema(self):
         folder = self._build_snapshot()

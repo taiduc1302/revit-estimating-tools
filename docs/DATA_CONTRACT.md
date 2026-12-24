@@ -117,6 +117,8 @@ Category specs are cached for the duration of the command so per-element audit r
 - manifest identity/status metadata agrees with hashed raw snapshot metadata;
 - `elements.csv`, `quantities.csv`, `audit_issues.csv`, and `summary.csv` are recomputed from `raw_snapshot.json` and must match exactly, so merely changing a CSV and updating its hash is not sufficient.
 
+JSON and CSV files are UTF-8 with LF line ends on every system. A line break inside a text value is kept as it is.
+
 Use `python tools/revit_estimating.py validate <snapshot-folder>` or the focused `tools/validate_snapshot.py` command.
 
 ## Evidence/privacy note
