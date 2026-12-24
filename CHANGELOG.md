@@ -26,6 +26,11 @@ All notable changes to this project will be documented here.
 - SHA-256 provenance for the governed category configuration used by each extraction.
 - Static IronPython-compatibility regression checks for runtime Python sources.
 
+### Fixed
+
+- Unset Revit element ids (`-1`) are read as missing instead of as the text `-1`. An unset material or level now raises its audit issue, and an unset demolition phase no longer reports the element as demolished.
+- A parameter that holds blank text or an unset id no longer ends the lookup: the next listed parameter, the type element and the level fallback are tried.
+
 ### Changed
 
 - Host element identity no longer depends on RVT filename/path, so normal Save As operations do not redefine the entire model.

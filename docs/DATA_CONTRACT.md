@@ -29,6 +29,15 @@ This design prevents a simple `Save As` or filename change from turning an other
 - `parameters` — selected estimating metadata: description, instance/type comments, Assembly Code, keynote, and model
 - `fingerprints` — strict/loose comparison fingerprints used only for conservative inferred recreated-element matching
 
+### Unset values
+
+Text fields are read from an ordered list of Revit parameters (see `docs/API_COMPATIBILITY.md`).
+
+- Blank text and the element id `-1` (Revit's `InvalidElementId`, "no element") are missing values. The search goes on to the next listed parameter, then to the type element where the field allows it. If nothing is found the field is empty and the audit rules treat it as missing.
+- A positive id that does not resolve to a named element is kept as its number, so that the gap stays visible as evidence.
+- An id below `-1` names one of Revit's own built-in objects. It is a set value and is kept as its number in the same way.
+- A numeric value of zero is a value, not a blank: quantities do not fall through because of it.
+
 ## Units
 
 - `M` — metres

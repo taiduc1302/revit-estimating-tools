@@ -8,7 +8,7 @@ from .collectors import collect_document_contexts, collect_category_elements
 from .config import load_category_specs, category_config_evidence
 from .fingerprint import strict_fingerprint, loose_fingerprint
 from .normalization import length_ft_to_m, length_ft_to_mm, area_sqft_to_sqm, volume_cuft_to_cum
-from .parameters import element_id_value, first_double, first_text, get_parameter, parameter_text
+from .parameters import element_id_value, first_double, first_text
 from .utils import to_text
 
 
@@ -62,8 +62,7 @@ def _level_name(element, doc):
         "SCHEDULE_LEVEL_PARAM",
         "SCHEDULE_BASE_LEVEL_PARAM",
     ]
-    param = get_parameter(element, built_ins, ["Level", "Reference Level", "Base Level"])
-    value = parameter_text(param, doc)
+    value = first_text([element], doc, built_ins, ["Level", "Reference Level", "Base Level"])
     if value:
         return value
     try:

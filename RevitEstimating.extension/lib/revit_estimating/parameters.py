@@ -6,6 +6,10 @@ from pyrevit import DB
 
 from .utils import to_text
 
+# ElementId.InvalidElementId. Ids below it name Revit's own built-in objects
+# (categories, parameters, patterns), so they are set values, not missing ones.
+INVALID_ELEMENT_ID = -1
+
 
 def element_id_value(element_id):
     if element_id is None:
@@ -23,26 +27,34 @@ def built_in_parameter(name):
     return getattr(DB.BuiltInParameter, name, None)
 
 
-def get_parameter(element, built_in_names=None, lookup_names=None):
+def _parameters_with_value(element, built_in_names=None, lookup_names=None):
+    """Yield every listed parameter that reports a value, in fallback order."""
     if element is None:
-        return None
+        return
     for name in built_in_names or []:
         bip = built_in_parameter(name)
         if bip is None:
             continue
         try:
             param = element.get_Parameter(bip)
-            if param is not None and param.HasValue:
-                return param
+            usable = param is not None and param.HasValue
         except Exception:
-            pass
+            continue
+        if usable:
+            yield param
     for name in lookup_names or []:
         try:
             param = element.LookupParameter(name)
-            if param is not None and param.HasValue:
-                return param
+            usable = param is not None and param.HasValue
         except Exception:
-            pass
+            continue
+        if usable:
+            yield param
+
+
+def get_parameter(element, built_in_names=None, lookup_names=None):
+    for param in _parameters_with_value(element, built_in_names, lookup_names):
+        return param
     return None
 
 
@@ -71,6 +83,7 @@ def _element_name(doc, element_id):
 
 
 def parameter_text(param, doc=None):
+    """Return the value as text; an unset element id is None, an unresolved one its number."""
     if param is None:
         return None
     try:
@@ -81,6 +94,8 @@ def parameter_text(param, doc=None):
             return to_text(param.AsInteger())
         if storage == DB.StorageType.ElementId:
             element_id = param.AsElementId()
+            if element_id_value(element_id) == INVALID_ELEMENT_ID:
+                return None
             resolved = _element_name(doc, element_id) if doc is not None else None
             return resolved or to_text(element_id_value(element_id))
         if storage == DB.StorageType.Double:
@@ -105,8 +120,10 @@ def first_double(elements, built_in_names=None, lookup_names=None):
 
 
 def first_text(elements, doc, built_in_names=None, lookup_names=None):
+    """Return the first text that is not blank; HasValue alone does not end the search."""
     for element in elements:
-        value = parameter_text(get_parameter(element, built_in_names, lookup_names), doc)
-        if value not in (None, ""):
-            return value
+        for param in _parameters_with_value(element, built_in_names, lookup_names):
+            value = parameter_text(param, doc)
+            if to_text(value).strip():
+                return value
     return None
