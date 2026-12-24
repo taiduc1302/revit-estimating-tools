@@ -30,6 +30,7 @@ All notable changes to this project will be documented here.
 ### Fixed
 
 - An empty size or quantity no longer stops the extraction in Revit. IronPython 2.7.12 answers `float(None)` with a `SystemError` instead of a `TypeError`, so every element with an empty size value ended as `ELEMENT_EXTRACTION_FAILED`. Found by running the tests on that engine.
+- A file of a snapshot or comparison package is no longer written twice into itself now and then. On IronPython 2.7.12 this happened when the garbage collector ran while the file was being closed; the package was then refused.
 - A line break inside a text value, for example in a .NET error message or a comment, no longer makes a fresh package fail its own validation. JSON and CSV files are written with LF line ends on every system and read without translation.
 - Unset Revit element ids (`-1`) are read as missing instead of as the text `-1`. An unset material or level now raises its audit issue, and an unset demolition phase no longer reports the element as demolished.
 - A parameter that holds blank text or an unset id no longer ends the lookup: the next listed parameter, the type element and the level fallback are tried.

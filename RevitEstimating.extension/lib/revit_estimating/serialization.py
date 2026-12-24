@@ -29,9 +29,10 @@ def canonical_json(data, pretty=True):
 
 
 def write_text(path, content):
-    # newline="" here and in read_text: no translation, so a text value keeps its own line breaks.
-    with io.open(path, "w", encoding="utf-8", newline="") as stream:
-        stream.write(to_text(content))
+    # Bytes, so that a text value keeps its own line breaks. Not io.open: on IronPython 2.7.12 it writes
+    # the whole text twice when the garbage collector finalizes the stream while it is being closed.
+    with open(path, "wb") as stream:
+        stream.write(to_text(content).encode("utf-8"))
 
 
 def write_json(path, data, pretty=True):

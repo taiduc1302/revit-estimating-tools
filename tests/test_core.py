@@ -298,6 +298,33 @@ class SerializationTests(unittest.TestCase):
         finally:
             shutil.rmtree(root)
 
+    @unittest.skipUnless(sys.platform == "cli", "a fault of the io module of IronPython 2.7")
+    def test_text_is_written_once_when_the_garbage_collector_runs(self):
+        import System
+        from System.Threading import Thread, ThreadStart
+        running = [True]
+
+        def collect():
+            while running:
+                System.GC.Collect(0)
+                Thread.Sleep(1)
+
+        root = tempfile.mkdtemp()
+        collector = Thread(ThreadStart(collect))
+        collector.Start()
+        try:
+            path = os.path.join(root, "text.csv")
+            content = u"0123456789\n" * 110
+            sizes = set()
+            for _ in range(3000):
+                write_text(path, content)
+                sizes.add(os.path.getsize(path))
+        finally:
+            running.pop()
+            collector.Join()
+            shutil.rmtree(root)
+        self.assertEqual([int(size) for size in sizes], [len(content)])
+
     def test_csv_escapes_formula_like_text_but_preserves_numeric_values(self):
         root = tempfile.mkdtemp()
         try:
