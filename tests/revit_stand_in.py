@@ -18,12 +18,20 @@ LIB = os.path.join(ROOT, "RevitEstimating.extension", "lib")
 
 
 class _Names(object):
-    """Enumeration stand-in: every member is its own name."""
+    """Enumeration stand-in: every member is its own name, and unknown requests are kept."""
     def __init__(self, names):
+        self.unknown = []
         for name in names:
             setattr(self, name, name)
 
+    def __getattr__(self, name):
+        if not name.startswith("_"):
+            self.unknown.append(name)
+        raise AttributeError(name)
 
+
+# The names the runtime may ask for. docs/API_COMPATIBILITY.md says how they were checked
+# against the Revit API; a name that is not listed here makes a test fail.
 BUILT_IN_PARAMETERS = (
     "PROJECT_NAME", "PROJECT_NUMBER",
     "LEVEL_PARAM", "FAMILY_LEVEL_PARAM", "INSTANCE_REFERENCE_LEVEL_PARAM",
@@ -40,6 +48,22 @@ BUILT_IN_PARAMETERS = (
     "ALL_MODEL_INSTANCE_COMMENTS", "ALL_MODEL_TYPE_COMMENTS", "ALL_MODEL_MODEL", "UNIFORMAT_CODE",
     "KEYNOTE_PARAM",
 )
+
+
+BUILT_IN_CATEGORIES = (
+    "OST_PipeCurves", "OST_PipeFitting", "OST_PipeAccessory", "OST_Conduit", "OST_ConduitFitting",
+    "OST_CableTray", "OST_CableTrayFitting", "OST_DuctCurves", "OST_DuctFitting",
+    "OST_MechanicalEquipment", "OST_StructuralFoundation", "OST_StructuralFraming", "OST_Floors",
+    "OST_Walls", "OST_GenericModel",
+)
+
+
+class ModelWriteAttempt(BaseException):
+    """Not an Exception, so that no ``except Exception`` in the runtime can hide it."""
+
+
+def _refuse_write(*args, **kwargs):
+    raise ModelWriteAttempt("The extension tried to change the model")
 
 
 class ElementId(object):
@@ -76,6 +100,9 @@ class Parameter(object):
 
     def AsValueString(self):
         return None
+
+    Set = _refuse_write
+    SetValueString = _refuse_write
 
 
 def text(value):
@@ -122,12 +149,67 @@ class Element(object):
         return None
 
 
+class UnreadableElement(Element):
+    """An element whose properties raise, as an element deleted meanwhile would."""
+    @property
+    def UniqueId(self):
+        raise RuntimeError("element is not readable")
+
+    @UniqueId.setter
+    def UniqueId(self, value):
+        pass
+
+
+class Point(object):
+    def __init__(self, x, y, z):
+        self.X, self.Y, self.Z = x, y, z
+
+
+class LocationPoint(object):
+    def __init__(self, x, y, z):
+        self.Point = Point(x, y, z)
+
+
+class LocationCurve(object):
+    pass
+
+
+class Shift(object):
+    """Link transform that only moves along X."""
+    def __init__(self, x):
+        self._x = x
+
+    def OfPoint(self, point):
+        return Point(point.X + self._x, point.Y, point.Z)
+
+
+class RevitLinkInstance(Element):
+    def __init__(self, element_id, name, document=None, transform=None):
+        Element.__init__(self, element_id, name)
+        self._document = document
+        self._transform = transform
+
+    def GetLinkDocument(self):
+        return self._document
+
+    def GetTotalTransform(self):
+        return self._transform
+
+
 class Document(object):
-    def __init__(self, title, elements=()):
+    """``categories`` maps a BuiltInCategory name to its elements, or to an exception to raise."""
+    def __init__(self, title, elements=(), categories=None, links=()):
         self.Title = title
         self.PathName = ""
         self.IsWorkshared = False
+        self.ProjectInformation = None
+        self.categories = categories or {}
+        self.links = list(links)
         self._elements = dict((element.Id.Value, element) for element in elements)
+
+    Delete = _refuse_write
+    Regenerate = _refuse_write
+    Save = _refuse_write
 
     def GetElement(self, element_id):
         value = getattr(element_id, "Value", None)
@@ -136,17 +218,99 @@ class Document(object):
         return self._elements.get(value)
 
 
-class _Location(object):
-    pass
+class FilteredElementCollector(object):
+    def __init__(self, doc):
+        self._doc = doc
+        self._found = []
+
+    def OfClass(self, wanted):
+        if wanted is not RevitLinkInstance:
+            raise ValueError("The stand-in only collects link instances by class")
+        self._found = self._doc.links
+        return self
+
+    def OfCategory(self, category):
+        self._found = self._doc.categories.get(category, [])
+        return self
+
+    def WhereElementIsNotElementType(self):
+        return self
+
+    def ToElements(self):
+        if isinstance(self._found, Exception):
+            raise self._found
+        return self._found
 
 
 def _db_module():
     db = types.ModuleType("pyrevit.DB")
     db.BuiltInParameter = _Names(BUILT_IN_PARAMETERS)
     db.StorageType = _Names(("String", "Integer", "Double", "ElementId"))
-    db.LocationPoint = type("LocationPoint", (_Location,), {})
-    db.LocationCurve = type("LocationCurve", (_Location,), {})
+    db.BuiltInCategory = _Names(BUILT_IN_CATEGORIES)
+    db.LocationPoint = LocationPoint
+    db.LocationCurve = LocationCurve
+    db.RevitLinkInstance = RevitLinkInstance
+    db.FilteredElementCollector = FilteredElementCollector
+    db.Transaction = db.SubTransaction = db.TransactionGroup = _refuse_write
     return db
+
+
+class Output(object):
+    def __init__(self):
+        self.lines = []
+        self.tables = []
+
+    def close_others(self):
+        pass
+
+    def print_md(self, line):
+        self.lines.append(line)
+
+    def print_table(self, rows, columns=None):
+        self.tables.append((columns, rows))
+
+
+class ButtonSession(object):
+    """Run one button script with prepared dialog answers; an answer of None is a cancel."""
+    def __init__(self, doc=None, files=(), folder=None):
+        self.output = Output()
+        self.alerts = []
+        self.exited = False
+        self._files = list(files)
+        self._folder = folder
+        self._doc = doc
+
+    def _forms(self):
+        forms = types.ModuleType("pyrevit.forms")
+        forms.pick_file = lambda file_ext="*", title=None: self._files.pop(0)
+        forms.pick_folder = lambda title=None: self._folder
+        forms.alert = lambda message, title=None, warn_icon=True: self.alerts.append(message)
+        return forms
+
+    def _script(self):
+        script = types.ModuleType("pyrevit.script")
+        script.get_output = lambda: self.output
+        script.exit = sys.exit
+        return script
+
+    def _revit(self):
+        revit = types.ModuleType("pyrevit.revit")
+        revit.doc = self._doc
+        revit.Transaction = revit.TransactionGroup = _refuse_write
+        return revit
+
+    def run(self, path):
+        module = install()
+        module.forms, module.script, module.revit = self._forms(), self._script(), self._revit()
+        with open(path, "rb") as stream:
+            code = compile(stream.read(), path, "exec")
+        try:
+            exec(code, {"__name__": "__main__", "__file__": path})
+        except SystemExit:
+            self.exited = True
+        finally:
+            del module.forms, module.script, module.revit
+        return self
 
 
 def install():

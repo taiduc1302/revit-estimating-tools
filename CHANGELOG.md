@@ -25,6 +25,7 @@ All notable changes to this project will be documented here.
 - HIGH `PROJECT_NUMBER_MISMATCH` warning for suspicious cross-project revision comparisons.
 - SHA-256 provenance for the governed category configuration used by each extraction.
 - Static IronPython-compatibility regression checks for runtime Python sources.
+- Tests that run the Revit adapter, the collectors and the four button scripts against a stand-in for the Revit API, and a CI job that runs them on IronPython 2.7.12.
 
 ### Fixed
 

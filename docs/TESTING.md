@@ -10,6 +10,29 @@ python -m unittest discover -s tests -v
 
 GitHub Actions runs the dependency-free suite on supported Python versions, compiles the extension runtime/tests/tools, executes a golden revision comparison, builds the self-contained extension ZIP, and runs a synthetic comparison benchmark.
 
+## Tests with a stand-in for Revit
+
+`tests/revit_stand_in.py` replaces the parts of `pyrevit` that the extension uses. With it, `tests/test_revit_parameters.py`, `tests/test_quantity_separation.py` and `tests/test_revit_extraction.py` run the real adapter, the collectors and the four button scripts: host model, repeated links, a missing link transform, an unloaded link, a failing category, a failing element, and each dialog cancelled. Any attempt to open a transaction or write a parameter stops the test with an error that the runtime cannot catch.
+
+What these tests do not prove:
+
+- the values that Revit really returns, including the assumption that it reports `HasValue=true` for unset ids and blank text;
+- that the tab and the buttons load in the pyRevit ribbon;
+- that a real model stays unchanged;
+- that extracted quantities match schedules or drawings.
+
+All of that stays in the live checklist below.
+
+## IronPython 2.7
+
+pyRevit runs the button scripts on IronPython 2.7 by default. `tests/run_ironpython.py` runs the core, adapter and button tests on that engine:
+
+```text
+ipy.exe tests/run_ironpython.py
+```
+
+CI does this in the `ironpython-core` job with the public IronPython 2.7.12 package, pinned by SHA-512. It is needed for this check only and is not part of the extension. pyRevit ships its own build of 2.7.12, so the job checks the language level and standard library, not the pyRevit engine itself. The repository, installer, release and CLI tests need Python 3 and are left out.
+
 ## Golden fixtures
 
 `tests/fixtures/baseline_snapshot.json` and `tests/fixtures/current_snapshot.json` provide a fixed regression case with:

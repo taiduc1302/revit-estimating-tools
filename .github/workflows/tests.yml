@@ -62,3 +62,29 @@ jobs:
         run: python tools/revit_estimating.py benchmark --elements 10000 --replacements 600 --max-seconds 30 --json
       - name: Compile dependency-free core and tools
         run: python -m compileall -q RevitEstimating.extension/lib tests tools
+
+  # pyRevit runs the buttons on its own build of IronPython 2.7.12. This job uses the
+  # public 2.7.12 build, so it proves the language level and not the pyRevit engine.
+  ironpython-core:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Fetch pinned IronPython 2.7.12
+        shell: pwsh
+        env:
+          # SHA-512 published for this package version by community.chocolatey.org
+          IRONPYTHON_SHA512: RzEz01Sntwstpx7KX2H+1p4eBOQpoJB9vuBKCvwl6gIB0h1B4T0Lrujt2P5o/kW0FuUb7UWws+cQuOazRQqATw==
+        run: |
+          $package = Join-Path $env:RUNNER_TEMP 'ironpython.zip'
+          Invoke-WebRequest -Uri 'https://community.chocolatey.org/api/v2/package/ironpython/2.7.12' -OutFile $package
+          $actual = [Convert]::ToBase64String([Security.Cryptography.SHA512]::HashData([IO.File]::ReadAllBytes($package)))
+          if ($actual -cne $env:IRONPYTHON_SHA512) {
+            throw "IronPython package hash mismatch: $actual"
+          }
+          Expand-Archive -Path $package -DestinationPath (Join-Path $env:RUNNER_TEMP 'ironpython')
+      - name: Run core, adapter and button tests on IronPython 2.7
+        shell: pwsh
+        run: |
+          & (Join-Path $env:RUNNER_TEMP 'ironpython/ipy.exe') tests/run_ironpython.py
+          exit $LASTEXITCODE
