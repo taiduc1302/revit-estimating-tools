@@ -62,7 +62,9 @@ Limits:
 - Renaming a phase or option between two revisions shows as a decrease in one row and the same increase in another.
 - An element that is demolished, or moved into an option, between two revisions shows as a decrease in its old row and an increase in its new one, not as a zero change.
 
-Packages written before these columns existed are rejected: their CSV files no longer match the recomputed ones (`DERIVED_EVIDENCE_MISMATCH` for `quantities.csv` or `quantity_deltas.csv`). Extract the model again. This is intended, because those snapshots can also hold unset ids as the text `-1`. `schema_version` stays `0.1`: the format of `raw_snapshot.json` did not change, and no version with the old layout was released. A raw snapshot outside a package has no CSV files to compare, so `--allow-standalone` looks for the text itself: `-1` in `system`, `material`, `phase_created` or `phase_demolished` is refused as `SNAPSHOT_UNSET_IDS_AS_TEXT`.
+Packages written before these columns existed are rejected: their CSV files no longer match the recomputed ones (`DERIVED_EVIDENCE_MISMATCH` for `quantities.csv` or `quantity_deltas.csv`). Extract the model again. This is intended, because those snapshots can also hold unset ids as the text `-1`. `schema_version` stays `0.1`: the format of `raw_snapshot.json` did not change, and no version with the old layout was released. A raw snapshot outside a package has no CSV files to compare, so `--allow-standalone` looks for the text itself: `-1` or a blank text in `system`, `material`, `phase_created` or `phase_demolished` is refused as `SNAPSHOT_UNSET_IDS_AS_TEXT`.
+
+Limit: an old raw snapshot can also hold `null` where the present version finds a value, because a blank parameter ended the old lookup. That `null` looks like any other missing value, so the file does not show it. Compared with a new snapshot it gives a decrease in one row and the same increase in another. With `--allow-standalone`, compare only snapshots that the same version of the tool extracted.
 
 ## Revision input trust
 

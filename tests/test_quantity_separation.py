@@ -135,11 +135,13 @@ class OldLayoutTests(unittest.TestCase):
         # Without the check one unchanged wall gives two differences.
         self.assertEqual(sorted(row["delta"] for row in quantity_delta([old], [wall(10)])), [-9.290304, 9.290304])
         codes = {}
-        for name, element in (("new", wall(10)), ("old", old), ("level", dict(wall(10), level="-1"))):
+        for name, element in (("new", wall(10)), ("old", old), ("blank", dict(wall(10), system="  ")),
+                              ("level", dict(wall(10), level="-1"))):
             path = os.path.join(self.root, name + ".json")
             write_json(path, build_raw_snapshot({"schema_version": "0.1"}, [element], []))
             codes[name] = [item["code"] for item in validate_snapshot_input_file(path, allow_standalone=True)]
-        self.assertEqual(codes, {"new": [], "old": ["SNAPSHOT_UNSET_IDS_AS_TEXT"], "level": []})
+        self.assertEqual(codes, {"new": [], "old": ["SNAPSHOT_UNSET_IDS_AS_TEXT"],
+                                 "blank": ["SNAPSHOT_UNSET_IDS_AS_TEXT"], "level": []})
 
 
 if __name__ == "__main__":

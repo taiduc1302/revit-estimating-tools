@@ -18,9 +18,10 @@ COMPARISON_REQUIRED_FILES = ("comparison_manifest.json", "revision_diff.json", "
 COMPARISON_EVIDENCE_FILES = COMPARISON_REQUIRED_FILES[1:]
 EXPECTED_STATUS = "NOT_ESTIMATOR_VALIDATED"
 EXPECTED_TOOL = "Revit Estimating Tools"
-# Older extractions wrote an unset Revit id as this text. Listed are the id fields that are part of a
+# Older extractions wrote an unset Revit id as the text -1 and kept a text of spaces only; today both
+# are null. An older null cannot be told from a present one. Listed are the id fields that are part of a
 # quantity row. Level is left out: it is no part of a row, and a level can really be named "-1".
-UNSET_ID_TEXT = "-1"
+UNSET_TEXTS = ("", "-1")
 UNSET_ID_FIELDS = ("system", "material", "phase_created", "phase_demolished")
 
 
@@ -315,11 +316,12 @@ def _unset_id_findings(path):
     fields = set()
     for element in elements if isinstance(elements, list) else []:
         if isinstance(element, dict):
-            fields.update(name for name in UNSET_ID_FIELDS if to_text(element.get(name)).strip() == UNSET_ID_TEXT)
+            fields.update(name for name in UNSET_ID_FIELDS
+                          if element.get(name) is not None and to_text(element.get(name)).strip() in UNSET_TEXTS)
     if fields:
         findings.append(finding(
             "SNAPSHOT_UNSET_IDS_AS_TEXT",
-            "The snapshot holds unset Revit ids as the text -1. An older version wrote it; extract the model again.",
+            "The snapshot holds unset values as text (-1 or blank). An older version wrote it; extract the model again.",
             {"path": path, "fields": sorted(fields)},
         ))
     return findings
