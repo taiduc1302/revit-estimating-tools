@@ -78,7 +78,6 @@ The following parameters are used by the adapter:
 - `RBS_CABLETRAYCONDUIT_SYSTEM_TYPE`
 - `RBS_SYSTEM_CLASSIFICATION_PARAM`
 - `RBS_CTC_SERVICE_TYPE`
-- `RBS_CABLETRAYCONDUITRUN_LENGTH_PARAM`
 - `RBS_PIPE_VOLUME_PARAM`
 - `RBS_PIPE_MATERIAL_PARAM`
 
@@ -100,7 +99,19 @@ Presence in the API enumeration does not guarantee that a parameter exists or ha
 
 Display-name fallbacks are currently English (`Material`, `Level`, `Reference Level`, `System Type`, and similar). Built-in parameters are preferred, but non-English Revit/model environments remain a live-validation requirement.
 
-The adapter exposes one primary `material` value for grouping. It does not yet expand compound wall/floor layers or all multi-material family cases.
+The adapter exposes one primary `material` value for grouping, and the volume of each material for elements measured by area or volume. See `docs/DATA_CONTRACT.md` for how layers enter the totals.
+
+### What the API documentation says about quantities
+
+Read on 2026-12-26 in the documentation files of `Nice3point.Revit.Api.RevitAPI` 2021.1.100 and 2026.4.10. Reading them does not prove what a model returns.
+
+- `CableTrayConduitRunBase.Length` is "the length of the whole (cable tray or conduit) run". `RBS_CABLETRAYCONDUITRUN_LENGTH_PARAM` is therefore not used for one conduit or tray.
+- `Element.LookupParameter` returns any one of several parameters with the same name, and user parameters can have the name of a built-in one. The adapter reads all of them with `GetParameters` and takes Revit's own first (negative `Parameter.Id`).
+- `Definition.GetDataType` (2022 and later) or `Definition.GetSpecTypeId` (2021) says what a parameter measures.
+- `Element.GetMaterialIds(false)` and `GetMaterialVolume` give the materials of the layers and geometry without paint.
+- `DesignOption.IsPrimary` marks the primary option. The option set is read through `OPTION_SET_ID`; that this parameter has a value on the option is assumed.
+- Whether the collector of the host also lists links inside links is not documented. The adapter works in both cases: it reads what is listed and reports the rest.
+- Stacked walls are a category of their own (`OST_StackedWalls`), so `OST_Walls` should hold only their parts and count them once. This rests on forum reports and Autodesk's help on wall schedules, not on the API documentation.
 
 ## References used for the compatibility review
 

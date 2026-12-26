@@ -8,6 +8,8 @@ Expected values are worked out by hand from feet: 1 ft = 0.3048 m, 1 sq ft = 0.0
 """
 from __future__ import absolute_import
 
+import io
+import os
 import unittest
 
 from tests import revit_stand_in as stand_in
@@ -230,6 +232,74 @@ class GroupTests(unittest.TestCase):
 
     def test_editing_a_group_gives_new_ids_and_no_quantity_change(self):
         self.assertEqual([row["delta"] for row in quantity_delta(self.floors(10, 3), self.floors(20, 3))], [0.0])
+
+
+class LiveTestPageTests(unittest.TestCase):
+    """docs/LIVE_TEST.md promises numbers to a person in Revit. They have to follow from the drawn sizes."""
+    FOOT = 0.3048
+    PHASES = [stand_in.Element(2, "New Construction")]
+
+    def element(self, element_id, bic, unit, size, **options):
+        """``size`` is in metres, square metres or cubic metres; Revit would hold it in feet."""
+        power = {"CURVE_ELEM_LENGTH": 1, "HOST_AREA_COMPUTED": 2, "HOST_VOLUME_COMPUTED": 3}[unit]
+        demolished = options.pop("demolished", -1)
+        return bic, stand_in.Element(element_id, bic, {
+            unit: stand_in.number(size / self.FOOT ** power), "PHASE_CREATED": stand_in.reference(2),
+            "PHASE_DEMOLISHED": stand_in.reference(demolished),
+        }, **options)
+
+    def model(self, wall_length):
+        cubic = self.FOOT ** 3
+        drawn = [
+            self.element(10, "OST_Walls", "HOST_AREA_COMPUTED", wall_length * 3.0),
+            self.element(11, "OST_Walls", "HOST_AREA_COMPUTED", 5.0 * 3.0, demolished=2),
+            self.element(12, "OST_Floors", "HOST_AREA_COMPUTED", 4.0 * 6.0),
+            self.element(13, "OST_Floors", "HOST_AREA_COMPUTED", 1.0 * 2.0),
+            self.element(14, "OST_Floors", "HOST_AREA_COMPUTED", 1.0 * 2.0),
+            self.element(15, "OST_Floors", "HOST_AREA_COMPUTED", 1.0 * 2.0),
+            self.element(16, "OST_Floors", "HOST_AREA_COMPUTED", 2.5 * 3.0,
+                         design_option=stand_in.DesignOption(50, "Option 1", 60, primary=True)),
+            self.element(17, "OST_StructuralFoundation", "HOST_VOLUME_COMPUTED", 5.0 * 4.0 * 0.35,
+                         materials={CONCRETE: 5.0 * 4.0 * 0.3 / cubic, INSULATION: 5.0 * 4.0 * 0.05 / cubic}),
+            self.element(18, "OST_PipeCurves", "CURVE_ELEM_LENGTH", 8.0),
+        ]
+        categories = {}
+        for bic, element in drawn:
+            categories.setdefault(bic, []).append(element)
+        return stand_in.Document("model", self.PHASES + MATERIALS + [stand_in.Element(60, "Option Set 1")], categories)
+
+    def page(self):
+        with io.open(os.path.join(stand_in.ROOT, "docs", "LIVE_TEST.md"), encoding="utf-8") as stream:
+            return stream.read()
+
+    def test_the_expected_rows_follow_from_the_drawn_sizes(self):
+        rows = [[cell.strip() for cell in line.strip("|\n").split("|")] for line in self.page().split("\n")
+                if line.startswith("| ")][1:]
+        promised = sorted((row[3], "%.3f" % float(row[4]), row[5], int(row[6])) for row in rows)
+        elements = extract_model(self.model(12.0))["elements"]
+        found = sorted((row["category"], "%.3f" % row["quantity"], row["unit"], row["element_count"])
+                       for row in aggregate_primary_quantities(elements))
+        self.assertEqual(len(rows), 7)
+        self.assertEqual(found, promised)
+        self.assertIn("%d elements reviewed" % len(elements), self.page())
+
+    def test_the_expected_change_and_the_linked_total_follow_from_the_drawn_sizes(self):
+        before, after = (extract_model(self.model(length))["elements"] for length in (12.0, 14.0))
+        result = compare_snapshots({"schema_version": "0.1", "elements": before}, {"schema_version": "0.1", "elements": after})
+        changed = [(row["category"], "%+.3f" % row["delta"]) for row in result["quantity_deltas"] if row["delta"]]
+        self.assertEqual(changed, [("Walls", "+6.000")])
+        summary = result["summary"]
+        self.assertEqual([summary[name] for name in ("ADDED", "REMOVED", "MODIFIED", "UNCHANGED")], [0, 0, 1, 8])
+        for text in ("**+6.000**", "added 0, removed 0, modified 1, unchanged 8"):
+            self.assertIn(text, self.page())
+        linked = self.model(14.0)
+        host = stand_in.Document("host", links=[
+            stand_in.RevitLinkInstance(30 + index, "model : %d" % index, linked, stand_in.Shift(0.0)) for index in (1, 2)])
+        rows = aggregate_primary_quantities(extract_model(host)["elements"])
+        walls = [("%.3f" % row["quantity"], row["element_count"]) for row in rows
+                 if row["category"] == "Walls" and not row["phase_demolished"]]
+        self.assertEqual(walls, [("84.000", 2)])
+        self.assertIn("**84.000** M2 and a count of 2", self.page())
 
 
 class ReportTests(unittest.TestCase):

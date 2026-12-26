@@ -27,8 +27,15 @@ All notable changes to this project will be documented here.
 - Static IronPython-compatibility regression checks for runtime Python sources.
 - Tests that run the Revit adapter, the collectors and the four button scripts against a stand-in for the Revit API, and a CI job that runs them on IronPython 2.7.12.
 
+- `docs/LIVE_TEST.md`: a one-page first test in Revit with a small model and the expected number for each element. A test keeps the numbers equal to the drawn sizes, and the live-validation kit contains the page.
+
 ### Fixed
 
+- A foundation with several materials no longer counts its whole volume as the structural material. It has one row per material, and `quantities.by_material` holds the volumes.
+- The length of a whole conduit or cable tray run is no longer used as the length of one element.
+- A number found by its display name is used only when Revit says that it is a length, area or volume, and for a quantity only when the parameter is Revit's own. Before, `300` typed into a plain number called `Diameter` was read as 300 feet.
+- Options with the same name in two option sets no longer share a row: the option set is part of `design_option`. Elements of a link that stands in a design option carry that option instead of counting as main model.
+- A link inside a link whose elements were not read is reported as `NESTED_LINK_NOT_EXTRACTED` instead of missing without a word.
 - An empty size or quantity no longer stops the extraction in Revit. IronPython 2.7.12 answers `float(None)` with a `SystemError` instead of a `TypeError`, so every element with an empty size value ended as `ELEMENT_EXTRACTION_FAILED`. Found by running the tests on that engine.
 - A file of a snapshot or comparison package is no longer written twice into itself now and then. On IronPython 2.7.12 this happened when the garbage collector ran while the file was being closed; the package was then refused.
 - A snapshot written in Revit is accepted by the offline tools again. IronPython 2.7.12 and CPython write the same number differently (`0.92903000000000002` and `0.92903`), so an intact package was refused as `DERIVED_EVIDENCE_MISMATCH`. Validation now compares the numbers and not their digits; text must still match exactly.

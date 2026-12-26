@@ -38,12 +38,29 @@ Text fields are read from an ordered list of Revit parameters (see `docs/API_COM
 - An id below `-1` names one of Revit's own built-in objects. It is a set value and is kept as its number in the same way.
 - A numeric value of zero is a value, not a blank: quantities do not fall through because of it.
 
+### Numbers found by name
+
+Lengths, areas, volumes and sizes come from Revit's built-in parameters. If none has a value, a parameter with the display name (`Length`, `Area`, `Volume`, `Diameter`, `Width`, `Height`) is used only when Revit says that it holds such a measure, because a plain number has no unit. For a quantity it also has to be Revit's own parameter: a value that somebody typed into a parameter called `Area` is not a measured area. Otherwise the quantity stays empty and the audit reports `INVALID_PRIMARY_QUANTITY`.
+
 ## Units
 
 - `M` — metres
 - `M2` — square metres
 - `M3` — cubic metres
 - `EA` — count / each
+
+## Quantity totals: materials and layers
+
+`quantities.by_material` lists the volume of each material in an element whose quantity is an area or a volume, as Revit reports it. Paint has no volume and is left out.
+
+- **Volume** (structural foundations): an element with several materials has one row per material in `quantities.csv` and `quantity_deltas.csv`. A slab of 6 m3 concrete on 1 m3 insulation is two rows, not 7 m3 of concrete. Such an element is counted in `element_count` of each of its rows. What no material accounts for has a row without a material name. If the materials add up to more than the element (by more than 0.1 %), the volume is not divided and the audit reports `MATERIAL_VOLUMES_EXCEED_ELEMENT`.
+- **Area** (floors, walls): one row with the area of the whole build-up, never multiplied by its layers. `material` names one material only, usually the structural one; the type stands for the build-up. `volume_m3` of such an element is the volume of all layers together, not of the named material.
+
+## Quantity totals: linked models
+
+- Each placed copy of a link counts. A link that stands in a design option of the host passes that option on to its elements.
+- A link inside a link is read when the host model lists it. Otherwise the audit reports `NESTED_LINK_NOT_EXTRACTED`: HIGH, because its quantities are missing, or INFO for an overlay, which Revit does not bring along.
+- Phases of a linked model carry the names of that model. The phase mapping of the link is not applied.
 
 ## Quantity totals: phases and design options
 
@@ -58,8 +75,8 @@ How to read a row:
 Limits:
 
 - Only the audit note `EXISTING_PHASE` guesses from the name, and it knows English phase names only ("existing"). The totals do not depend on it.
-- The option set is not extracted. Options with the same name in two option sets share a row.
-- Renaming a phase or option between two revisions shows as a decrease in one row and the same increase in another.
+- `design_option` holds the option set, the option and `(primary)` for the primary one, for example `Roof : Option 1 (primary)`. Making another option primary changes the label, and so moves the quantity to another row.
+- Renaming a phase, an option set or an option between two revisions shows as a decrease in one row and the same increase in another.
 - An element that is demolished, or moved into an option, between two revisions shows as a decrease in its old row and an increase in its new one, not as a zero change.
 
 Packages written before these columns existed are rejected: their CSV files no longer match the recomputed ones (`DERIVED_EVIDENCE_MISMATCH` for `quantities.csv` or `quantity_deltas.csv`). Extract the model again. This is intended, because those snapshots can also hold unset ids as the text `-1`. `schema_version` stays `0.1`: the format of `raw_snapshot.json` did not change, and no version with the old layout was released. A raw snapshot outside a package has no CSV files to compare, so `--allow-standalone` looks for the text itself: `-1` or a blank text in `system`, `material`, `phase_created` or `phase_demolished` is refused as `SNAPSHOT_UNSET_IDS_AS_TEXT`.

@@ -12,7 +12,7 @@ GitHub Actions runs the dependency-free suite on supported Python versions, comp
 
 ## Tests with a stand-in for Revit
 
-`tests/revit_stand_in.py` replaces the parts of `pyrevit` that the extension uses. With it, `tests/test_revit_parameters.py`, `tests/test_quantity_separation.py` and `tests/test_revit_extraction.py` run the real adapter, the collectors and the four button scripts: host model, repeated links, a missing link transform, an unloaded link, a failing category, a failing element, and each dialog cancelled. Any attempt to open a transaction or write a parameter stops the test with an error that the runtime cannot catch.
+`tests/revit_stand_in.py` replaces the parts of `pyrevit` that the extension uses. With it, `tests/test_revit_parameters.py`, `tests/test_quantity_separation.py`, `tests/test_revit_quantities.py` and `tests/test_revit_extraction.py` run the real adapter, the collectors and the four button scripts: host model, repeated links, a missing link transform, an unloaded link, a failing category, a failing element, and each dialog cancelled. Any attempt to open a transaction or write a parameter stops the test with an error that the runtime cannot catch.
 
 What these tests do not prove:
 
@@ -59,7 +59,11 @@ python tools/revit_estimating.py build-extension --output .ci-output/RevitEstima
 
 Comparison must fail on unsupported/missing schema versions, duplicate element keys, and invalid/orphaned snapshot packages. The golden JSON fixtures are intentionally standalone, so their CLI regression command uses the explicit `--allow-standalone` development override. Snapshot validation must also reject derived CSV drift even when its manifest hash was recomputed, verify the embedded `categories_config.json` against extraction provenance, and keep malformed evidence as findings rather than uncaught exceptions. Comparison validation must regenerate its CSV evidence from `revision_diff.json` and, when the original inputs remain available, recompute the full diff from baseline/current snapshots. Packaging must fail if snapshot integrity validation reports any finding. Installability tests copy only `RevitEstimating.extension` to a temporary directory, require standalone doctor success, import the copied runtime/config without repository neighbors, verify that repeated deterministic ZIP builds have the same SHA-256, extract the built ZIP, re-run standalone doctor, smoke-import the extracted core runtime, and prove that `deployment_manifest.json` detects changed or undeclared deployed files.
 
+`tests/test_revit_quantities.py` holds the cases in which Revit's data model could give a wrong number: layers, whole-run lengths, user parameters with the name of a built-in one, option sets, links in options, links inside links and groups. They follow the public API documentation; what a real model returns is still open.
+
 ## Live Revit validation checklist
+
+Start with `docs/LIVE_TEST.md`: one page, a small model that a person can draw, and the number to expect for each element. The list below is the full validation.
 
 Automated tests do not replace a Revit test. Before calling a release production-ready, validate on representative models:
 

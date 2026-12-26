@@ -481,9 +481,11 @@ def build_live_validation_kit_command(args):
 
     release_checklist = os.path.join(ROOT, "docs", "RELEASE_CHECKLIST.md")
     testing_doc = os.path.join(ROOT, "docs", "TESTING.md")
+    live_test_page = os.path.join(ROOT, "docs", "LIVE_TEST.md")
     readme_text = (
         "# Revit Estimating Tools — Live Validation Kit\n\n"
         "This kit is for the first controlled Autodesk Revit/pyRevit validation.\n\n"
+        "Start with docs/LIVE_TEST.md: one page, a small model and the numbers to expect. The steps below are for the full record.\n\n"
         "1. Verify SHA256SUMS.txt.\n"
         "2. Extract RevitEstimating.extension.zip.\n"
         "3. Run standalone doctor against the extracted RevitEstimating.extension folder.\n"
@@ -499,6 +501,8 @@ def build_live_validation_kit_command(args):
         checklist_bytes = stream.read()
     with open(testing_doc, "rb") as stream:
         testing_bytes = stream.read()
+    with open(live_test_page, "rb") as stream:
+        live_test_bytes = stream.read()
 
     checksums = [
         "%s  RevitEstimating.extension.zip" % deployment_sha,
@@ -509,6 +513,7 @@ def build_live_validation_kit_command(args):
         "live_validation_report.json": report_text.encode("utf-8"),
         "docs/RELEASE_CHECKLIST.md": checklist_bytes,
         "docs/TESTING.md": testing_bytes,
+        "docs/LIVE_TEST.md": live_test_bytes,
     }
     for name in sorted(kit_files):
         if name == "RevitEstimating.extension.zip":

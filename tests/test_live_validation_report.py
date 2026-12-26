@@ -179,6 +179,7 @@ class LiveValidationReportTests(unittest.TestCase):
                 "RevitEstimating.extension.zip",
                 "SHA256SUMS.txt",
                 "docs/RELEASE_CHECKLIST.md",
+                "docs/LIVE_TEST.md",
                 "docs/TESTING.md",
                 "live_validation_report.json",
             ]))
