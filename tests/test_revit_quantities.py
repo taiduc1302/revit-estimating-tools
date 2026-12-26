@@ -163,6 +163,28 @@ class LinkTests(unittest.TestCase):
         self.assertEqual(result["link_issues"], [])
         self.assertEqual([item["source_document"] for item in result["elements"]], ["Outer", "Inner"])
 
+    def test_a_third_level_that_the_host_does_not_list_is_reported(self):
+        middle = self.building("Middle", [stand_in.RevitLinkInstance(45, "Deep : 1", None)])
+        outer = self.building("Outer", [stand_in.RevitLinkInstance(40, "Middle : 1", middle)])
+        result = self.model([
+            stand_in.RevitLinkInstance(30, "Outer : 1", outer, stand_in.Shift(0.0)),
+            stand_in.RevitLinkInstance(31, "Middle : 1", middle, stand_in.Shift(0.0), type_id=33),
+        ], [stand_in.RevitLinkType(33, nested=True)])
+        self.assertEqual([item["values"]["link_instance_name"] for item in result["link_issues"]], ["Deep : 1"])
+
+    def test_an_inner_overlay_that_the_host_lists_is_no_unloaded_link(self):
+        # Revit does not load it on purpose. A top-level link without a document stays a HIGH finding.
+        outer = self.building("Outer", [stand_in.RevitLinkInstance(40, "Inner : 1", None, type_id=41)],
+                              [stand_in.RevitLinkType(41, "Overlay")])
+        result = self.model([
+            stand_in.RevitLinkInstance(30, "Outer : 1", outer, stand_in.Shift(0.0)),
+            stand_in.RevitLinkInstance(31, "Inner : 1", None, type_id=33),
+            stand_in.RevitLinkInstance(32, "Gone : 1", None, type_id=34),
+        ], [stand_in.RevitLinkType(33, "Overlay", nested=True), stand_in.RevitLinkType(34, "Overlay")])
+        self.assertEqual([(item["rule_id"], item["severity"], item["values"]["link_instance_name"])
+                          for item in result["link_issues"]],
+                         [("LINK_UNLOADED", "HIGH", "Gone : 1"), ("NESTED_LINK_NOT_EXTRACTED", "INFO", "Inner : 1")])
+
     def test_the_same_model_linked_directly_does_not_hide_the_inner_one(self):
         inner = self.building("Inner")
         outer = self.building("Outer", [stand_in.RevitLinkInstance(40, "Inner : 1", inner, type_id=41)],

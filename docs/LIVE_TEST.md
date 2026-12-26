@@ -21,7 +21,7 @@ New project from a metric template with structure and pipes. Keep every element 
 | 4 | Manage > Design Options: new option set, edit Option 1, floor of the same type 2.5 x 3 m, finish editing | 2.5 x 3 | Floors | 7.500 | M2 | 1 |
 | 5a | Structural foundation slab 5 x 4 m, new type with two layers: 300 mm concrete and 50 mm insulation, each with its own material | 5 x 4 x 0.300 | Structural Foundations | 6.000 | M3 | 1 |
 | 5b | (the insulation of the same slab) | 5 x 4 x 0.050 | Structural Foundations | 1.000 | M3 | 1 |
-| 6 | One straight pipe, 100 mm, 8 m long. Skip it if the template has no pipe type | 8 | Pipes | 8.000 | M | 1 |
+| 6 | One straight pipe, 100 mm, 8 m long. Skip it if the template has no pipe type; then every element count below is one less | 8 | Pipes | 8.000 | M | 1 |
 
 ## 3. Press the buttons
 

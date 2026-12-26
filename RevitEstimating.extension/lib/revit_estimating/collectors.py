@@ -85,7 +85,7 @@ def _nested_link_issues(contexts):
     issues = []
     read = set(context["document_identity"] for context in contexts if context.get("is_nested_link"))
     for context in contexts:
-        if not context["is_linked"] or context.get("is_nested_link"):
+        if not context["is_linked"]:
             continue
         doc = context["doc"]
         try:
@@ -145,6 +145,8 @@ def collect_document_contexts(host_doc):
             link_doc = instance.GetLinkDocument()
         except Exception:
             link_doc = None
+        if link_doc is None and _is_nested(instance, host_doc) and _is_overlay(instance, host_doc):
+            continue  # Revit leaves it out on purpose; _nested_link_issues names it.
         if link_doc is None:
             link_issues.append({
                 "rule_id": "LINK_UNLOADED", "severity": "HIGH", "source_document": to_text(host_doc.Title),
