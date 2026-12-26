@@ -1,6 +1,8 @@
 # Revit Estimating Tools
 
-Read-only estimating utilities for Autodesk Revit built on pyRevit.
+A read-only toolbar for Autodesk Revit that gives an estimator quantities with evidence. It runs inside [pyRevit](https://github.com/pyrevitlabs/pyRevit).
+
+**Status: in development. Nothing here has ever been run in Revit. Do not use its quantities for a bid.** A person has to complete the test in Revit described in [issue #2](https://github.com/taiduc1302/revit-estimating-tools/issues/2) first.
 
 ## V0.1 scope
 
@@ -83,3 +85,7 @@ Core extraction is read-only. Commands do not open Revit transactions or intenti
 ## Development status
 
 V0.1 is an early development release. Automated tests, golden fixtures and offline integrity checks validate the dependency-free core outside Revit, but live Revit/pyRevit validation is still required before production use.
+
+## Licence
+
+[MIT](LICENSE)
