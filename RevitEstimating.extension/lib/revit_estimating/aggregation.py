@@ -5,6 +5,9 @@ from __future__ import absolute_import, division, print_function
 from .fingerprint import size_label
 from .utils import to_text, is_number, rounded
 
+# Revit works out layer volumes and the element volume separately. Below this share a difference is rounding.
+MATERIAL_VOLUME_TOLERANCE = 0.001
+
 
 def _excluded_from_quantity_aggregation(element):
     return bool(element.get("quantity_aggregation_excluded"))
@@ -24,14 +27,43 @@ def _work_labels(element):
     )
 
 
-def aggregation_key(element):
+def material_volume_excess(element):
+    """How far the volumes of the materials exceed the volume of the element, in m3; 0.0 when they do not."""
+    if element.get("primary_quantity_type") != "VOLUME" or not is_number(element.get("primary_quantity_value")):
+        return 0.0
+    total = float(element["primary_quantity_value"])
+    layers = (element.get("quantities") or {}).get("by_material") or []
+    excess = sum([float(item["volume_m3"]) for item in layers if is_number(item.get("volume_m3"))]) - total
+    return excess if excess > abs(total) * MATERIAL_VOLUME_TOLERANCE else 0.0
+
+
+def _quantity_parts(element):
+    """The primary quantity as [(material, quantity)]: one part, or one per material for a volume with layers.
+
+    An area or a length belongs to the whole build-up and is never divided. What no material accounts for stays
+    in the totals without a material name.
+    """
+    total = float(element["primary_quantity_value"])
+    whole = [(to_text(element.get("material")), total)]
+    if element.get("primary_quantity_type") != "VOLUME" or material_volume_excess(element):
+        return whole
+    layers = (element.get("quantities") or {}).get("by_material") or []
+    parts = [(to_text(item.get("material")), float(item["volume_m3"])) for item in layers
+             if is_number(item.get("volume_m3")) and float(item["volume_m3"]) > 0]
+    rest = total - sum([value for _, value in parts])
+    if not parts or (len(parts) == 1 and rest <= total * MATERIAL_VOLUME_TOLERANCE):
+        return whole
+    return parts + ([("", rest)] if rest > total * MATERIAL_VOLUME_TOLERANCE else [])
+
+
+def aggregation_key(element, material):
     return (
         to_text(element.get("source_document")),
         to_text(element.get("category")),
         to_text(element.get("family")),
         to_text(element.get("type")),
         to_text(element.get("system")),
-        to_text(element.get("material")),
+        material,
         size_label(element),
     ) + _work_labels(element) + (to_text(element.get("primary_quantity_unit")),)
 
@@ -45,10 +77,10 @@ def aggregate_primary_quantities(elements):
         unit = element.get("primary_quantity_unit")
         if not unit or not is_number(value) or float(value) <= 0:
             continue
-        key = aggregation_key(element)
-        row = groups.setdefault(key, {"quantity": 0.0, "element_count": 0})
-        row["quantity"] += float(value)
-        row["element_count"] += 1
+        for material, part in _quantity_parts(element):
+            row = groups.setdefault(aggregation_key(element, material), {"quantity": 0.0, "element_count": 0})
+            row["quantity"] += part
+            row["element_count"] += 1
     result = []
     for key in sorted(groups.keys()):
         value = groups[key]
@@ -63,7 +95,7 @@ def aggregate_primary_quantities(elements):
     return result
 
 
-def _revision_aggregation_key(element):
+def _revision_aggregation_key(element, material):
     scope = to_text(element.get("source_scope_key")).strip() or to_text(element.get("source_document"))
     return (
         scope,
@@ -71,7 +103,7 @@ def _revision_aggregation_key(element):
         to_text(element.get("family")),
         to_text(element.get("type")),
         to_text(element.get("system")),
-        to_text(element.get("material")),
+        material,
         size_label(element),
     ) + _work_labels(element) + (to_text(element.get("primary_quantity_unit")),)
 
@@ -85,14 +117,14 @@ def _revision_aggregate(elements):
         unit = element.get("primary_quantity_unit")
         if not unit or not is_number(value) or float(value) <= 0:
             continue
-        key = _revision_aggregation_key(element)
-        row = groups.setdefault(key, {
-            "quantity": 0.0,
-            "element_count": 0,
-            "source_document": to_text(element.get("source_document")),
-        })
-        row["quantity"] += float(value)
-        row["element_count"] += 1
+        for material, part in _quantity_parts(element):
+            row = groups.setdefault(_revision_aggregation_key(element, material), {
+                "quantity": 0.0,
+                "element_count": 0,
+                "source_document": to_text(element.get("source_document")),
+            })
+            row["quantity"] += part
+            row["element_count"] += 1
     return groups
 
 

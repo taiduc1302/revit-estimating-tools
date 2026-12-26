@@ -5,6 +5,7 @@ from __future__ import absolute_import, division, print_function
 from . import SCHEMA_VERSION
 from .aggregation import quantity_delta
 from .fingerprint import similarity_score, size_label
+from .serialization import same_values
 from .utils import nested_get, is_number, to_text, rounded
 
 MAX_RECREATED_CANDIDATE_PAIRS_PER_BUCKET = 250000
@@ -13,7 +14,7 @@ COMPARISON_FIELDS = [
     "family", "type", "system", "material", "level", "workset", "phase_created",
     "phase_demolished", "design_option", "mark",
     "location.x_m", "location.y_m", "location.z_m",
-    "quantities.length_m", "quantities.area_m2", "quantities.volume_m3",
+    "quantities.length_m", "quantities.area_m2", "quantities.volume_m3", "quantities.by_material",
     "primary_quantity_type", "primary_quantity_value", "primary_quantity_unit",
     "quantity_aggregation_excluded",
     "parameters.description", "parameters.comments", "parameters.type_comments",
@@ -24,6 +25,8 @@ COMPARISON_FIELDS = [
 def _equal(left, right, tolerance=1e-6):
     if is_number(left) and is_number(right):
         return abs(float(left) - float(right)) <= tolerance
+    if isinstance(left, list) and isinstance(right, list):
+        return same_values(left, right)
     return left == right
 
 

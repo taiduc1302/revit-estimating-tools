@@ -46,8 +46,13 @@ BUILT_IN_PARAMETERS = (
     "RBS_CABLETRAYCONDUITRUN_LENGTH_PARAM", "RBS_PIPE_VOLUME_PARAM", "RBS_PIPE_MATERIAL_PARAM",
     "STRUCTURAL_MATERIAL_PARAM", "MATERIAL_ID_PARAM", "ALL_MODEL_MARK", "ALL_MODEL_DESCRIPTION",
     "ALL_MODEL_INSTANCE_COMMENTS", "ALL_MODEL_TYPE_COMMENTS", "ALL_MODEL_MODEL", "UNIFORMAT_CODE",
-    "ASSEMBLY_CODE", "KEYNOTE_PARAM",
+    "ASSEMBLY_CODE", "KEYNOTE_PARAM", "OPTION_SET_ID",
 )
+
+
+# Members of SpecTypeId that the runtime may ask for. Checked in the API packages 2021.1.100 and 2026.4.10.
+SPECS = ("Length", "PipeSize", "DuctSize", "ConduitSize", "CableTraySize", "PipeDimension", "SectionDimension",
+         "Area", "Volume", "PipingVolume")
 
 
 BUILT_IN_CATEGORIES = (
@@ -75,10 +80,27 @@ class ElementId(object):
             self.Value = value
 
 
+class ForgeTypeId(object):
+    """``TypeId`` ends in a version that may differ between the parameter and the SpecTypeId member."""
+    def __init__(self, name, version="2.0.0"):
+        self.TypeId = "autodesk.spec.aec:%s-%s" % (name, version)
+
+
+class Definition(object):
+    """``GetDataType`` exists since Revit 2022; Revit 2021 has ``GetSpecTypeId``."""
+    def __init__(self, spec, legacy=False):
+        setattr(self, "GetSpecTypeId" if legacy else "GetDataType", lambda: ForgeTypeId(spec, "1.0.0"))
+
+
+REVIT_OWN = -1001000  # Revit's own parameters have negative ids, user and family parameters positive ones.
+
+
 class Parameter(object):
-    def __init__(self, storage, value, has_value=True):
+    def __init__(self, storage, value, has_value=True, spec="number", parameter_id=REVIT_OWN, legacy=False):
         self.StorageType = storage
         self.HasValue = has_value
+        self.Id = ElementId(parameter_id, legacy)
+        self.Definition = Definition(spec, legacy)
         self._value = value
 
     def _read(self, storage):
@@ -109,8 +131,8 @@ def text(value):
     return Parameter("String", value)
 
 
-def number(value):
-    return Parameter("Double", value)
+def number(value, **options):
+    return Parameter("Double", value, **options)
 
 
 def reference(value, legacy=False):
@@ -123,18 +145,23 @@ class Named(object):
 
 
 class Element(object):
-    """``built_in`` is keyed by BuiltInParameter name, ``displayed`` by display name."""
+    """``built_in`` is keyed by BuiltInParameter name, ``displayed`` by display name.
+
+    A list under a display name stands for several parameters with that name. ``materials`` maps a
+    material id to its volume in cubic feet. ``design_option`` is a name or a DesignOption.
+    """
     def __init__(self, element_id, name="", built_in=None, displayed=None, type_id=-1, level_id=-1,
-                 design_option=None):
+                 design_option=None, materials=None):
         self.Id = ElementId(element_id)
         self.UniqueId = "uid-%s" % element_id
         self.Name = name
         self.LevelId = ElementId(level_id)
-        self.DesignOption = Named(design_option) if design_option else None
+        self.DesignOption = Named(design_option) if isinstance(design_option, str) else design_option
         self.Location = None
         self._type_id = ElementId(type_id)
         self._built_in = built_in or {}
         self._displayed = displayed or {}
+        self._materials = materials or {}
 
     def GetTypeId(self):
         return self._type_id
@@ -142,8 +169,21 @@ class Element(object):
     def get_Parameter(self, built_in_parameter):
         return self._built_in.get(built_in_parameter)
 
+    def GetParameters(self, name):
+        found = self._displayed.get(name, [])
+        return found if isinstance(found, list) else [found]
+
     def LookupParameter(self, name):
-        return self._displayed.get(name)
+        found = self.GetParameters(name)
+        return found[0] if found else None
+
+    def GetMaterialIds(self, paint):
+        if paint:
+            raise ValueError("Paint has no volume")
+        return [ElementId(value) for value in self._materials]
+
+    def GetMaterialVolume(self, material_id):
+        return self._materials[material_id.Value]
 
     def get_BoundingBox(self, view):
         return None
@@ -170,8 +210,30 @@ class LocationPoint(object):
         self.Point = Point(x, y, z)
 
 
+class Curve(object):
+    def __init__(self, length):
+        self.Length = length
+
+    def Evaluate(self, parameter, normalized):
+        return Point(self.Length * parameter, 0.0, 0.0)
+
+
 class LocationCurve(object):
-    pass
+    def __init__(self, length):
+        self.Curve = Curve(length)
+
+
+class DesignOption(Element):
+    def __init__(self, element_id, name, option_set, primary=False):
+        Element.__init__(self, element_id, name, {"OPTION_SET_ID": reference(option_set)})
+        self.IsPrimary = primary
+
+
+class RevitLinkType(Element):
+    def __init__(self, element_id, attachment="Attachment", nested=False):
+        Element.__init__(self, element_id, "Linked.rvt")
+        self.AttachmentType = attachment
+        self.IsNestedLink = nested
 
 
 class Shift(object):
@@ -184,8 +246,8 @@ class Shift(object):
 
 
 class RevitLinkInstance(Element):
-    def __init__(self, element_id, name, document=None, transform=None):
-        Element.__init__(self, element_id, name)
+    def __init__(self, element_id, name, document=None, transform=None, **options):
+        Element.__init__(self, element_id, name, **options)
         self._document = document
         self._transform = transform
 
@@ -246,6 +308,10 @@ def _db_module():
     db = types.ModuleType("pyrevit.DB")
     db.BuiltInParameter = _Names(BUILT_IN_PARAMETERS)
     db.StorageType = _Names(("String", "Integer", "Double", "ElementId"))
+    db.AttachmentType = _Names(("Attachment", "Overlay"))
+    db.SpecTypeId = _Names(())
+    for name in SPECS:
+        setattr(db.SpecTypeId, name, ForgeTypeId(name))
     db.BuiltInCategory = _Names(BUILT_IN_CATEGORIES)
     db.LocationPoint = LocationPoint
     db.LocationCurve = LocationCurve

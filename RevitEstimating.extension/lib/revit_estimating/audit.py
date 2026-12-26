@@ -4,6 +4,7 @@ from __future__ import absolute_import, print_function
 
 import json
 
+from .aggregation import material_volume_excess
 from .config import spec_by_name
 from .hashing import sha256_text
 from .utils import to_text, is_number
@@ -65,6 +66,14 @@ def audit_element(element):
         issues.append(_issue(
             "INVALID_PRIMARY_QUANTITY", "HIGH", "Primary estimating quantity is missing, zero, or invalid.", element,
             values={"quantity_type": element.get("primary_quantity_type"), "value": primary_value}
+        ))
+
+    excess = material_volume_excess(element)
+    if excess:
+        issues.append(_issue(
+            "MATERIAL_VOLUMES_EXCEED_ELEMENT", "HIGH",
+            "The materials add up to more than the element; its volume is not divided by material.", element,
+            values={"element_volume_m3": primary_value, "excess_m3": round(excess, 6)}
         ))
 
     if not to_text(element.get("type")).strip():

@@ -23,6 +23,7 @@ MODULES = (
     "tests.test_revit_parameters",
     "tests.test_quantity_separation",
     "tests.test_revit_extraction",
+    "tests.test_revit_quantities",
 )
 
 

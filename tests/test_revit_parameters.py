@@ -101,7 +101,7 @@ class UnsetValueTests(unittest.TestCase):
     def test_zero_quantity_is_a_value_and_does_not_fall_through(self):
         element = stand_in.Element(10, "Wall", {"HOST_AREA_COMPUTED": stand_in.number(0.0)},
                                    {"Area": stand_in.number(50.0)})
-        self.assertEqual(first_double([element], ["HOST_AREA_COMPUTED"], ["Area"]), 0.0)
+        self.assertEqual(first_double([element], "AREA", ["HOST_AREA_COMPUTED"], ["Area"]), 0.0)
 
 
 if __name__ == "__main__":

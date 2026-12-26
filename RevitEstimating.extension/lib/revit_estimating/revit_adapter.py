@@ -4,7 +4,7 @@ from __future__ import absolute_import, division, print_function
 
 from pyrevit import DB
 
-from .collectors import collect_document_contexts, collect_category_elements
+from .collectors import collect_document_contexts, collect_category_elements, design_option_label
 from .config import load_category_specs, category_config_evidence
 from .fingerprint import strict_fingerprint, loose_fingerprint
 from .normalization import length_ft_to_m, length_ft_to_mm, area_sqft_to_sqm, volume_cuft_to_cum
@@ -83,12 +83,10 @@ def _workset_name(element, doc):
         return None
 
 
-def _design_option_name(element):
-    try:
-        option = element.DesignOption
-        return _element_name(option)
-    except Exception:
-        return None
+def _design_option_name(element, context):
+    """The option of the element; a link that stands in an option of the host passes that option on."""
+    labels = [context.get("design_option"), design_option_label(element, context["doc"])]
+    return " / ".join([label for label in labels if label]) or None
 
 
 def _phase_name(element, doc, bip_name):
@@ -124,9 +122,9 @@ def _location(element, transform=None):
 
 def _size(element, type_element, doc):
     items = [element, type_element]
-    diameter = first_double(items, ["RBS_PIPE_DIAMETER_PARAM", "RBS_CONDUIT_DIAMETER_PARAM", "RBS_CURVE_DIAMETER_PARAM"], ["Diameter"])
-    width = first_double(items, ["RBS_CURVE_WIDTH_PARAM", "RBS_CABLETRAY_WIDTH_PARAM"], ["Width"])
-    height = first_double(items, ["RBS_CURVE_HEIGHT_PARAM", "RBS_CABLETRAY_HEIGHT_PARAM"], ["Height"])
+    diameter = first_double(items, "LENGTH", ["RBS_PIPE_DIAMETER_PARAM", "RBS_CONDUIT_DIAMETER_PARAM", "RBS_CURVE_DIAMETER_PARAM"], ["Diameter"])
+    width = first_double(items, "LENGTH", ["RBS_CURVE_WIDTH_PARAM", "RBS_CABLETRAY_WIDTH_PARAM"], ["Width"])
+    height = first_double(items, "LENGTH", ["RBS_CURVE_HEIGHT_PARAM", "RBS_CABLETRAY_HEIGHT_PARAM"], ["Height"])
     size_text = first_text(items, doc, ["RBS_CALCULATED_SIZE", "RBS_DUCT_SIZE_FORMATTED_PARAM"], ["Size"])
     return {
         "diameter_mm": length_ft_to_mm(diameter),
@@ -136,12 +134,27 @@ def _size(element, type_element, doc):
     }
 
 
-def _quantities(element, spec):
+def _material_volumes(element, doc):
+    """Volume of every material in the element as [(name, cubic feet)]. Paint has no volume and is left out."""
+    try:
+        material_ids = list(element.GetMaterialIds(False))
+    except Exception:
+        return []
+    found = {}
+    for material_id in material_ids:
+        try:
+            volume = float(element.GetMaterialVolume(material_id))
+        except Exception:
+            continue  # The missing part stays in the totals without a material name.
+        name = _element_name(doc.GetElement(material_id)) or to_text(element_id_value(material_id))
+        found[name] = found.get(name, 0.0) + volume
+    return sorted(found.items())
+
+
+def _quantities(element, spec, doc):
+    # Not RBS_CABLETRAYCONDUITRUN_LENGTH_PARAM: that is the length of the whole run, not of this element.
     raw_length = first_double(
-        [element],
-        ["CURVE_ELEM_LENGTH", "INSTANCE_LENGTH_PARAM", "RBS_CABLETRAYCONDUITRUN_LENGTH_PARAM"],
-        ["Length"],
-    )
+        [element], "LENGTH", ["CURVE_ELEM_LENGTH", "INSTANCE_LENGTH_PARAM"], ["Length"], revit_only=True)
     if raw_length is None:
         try:
             location = element.Location
@@ -149,8 +162,9 @@ def _quantities(element, spec):
                 raw_length = float(location.Curve.Length)
         except Exception:
             pass
-    raw_area = first_double([element], ["HOST_AREA_COMPUTED"], ["Area"])
-    raw_volume = first_double([element], ["HOST_VOLUME_COMPUTED", "RBS_PIPE_VOLUME_PARAM"], ["Volume"])
+    raw_area = first_double([element], "AREA", ["HOST_AREA_COMPUTED"], ["Area"], revit_only=True)
+    raw_volume = first_double(
+        [element], "VOLUME", ["HOST_VOLUME_COMPUTED", "RBS_PIPE_VOLUME_PARAM"], ["Volume"], revit_only=True)
     quantities = {
         "raw_internal_length_ft": raw_length,
         "raw_internal_area_sqft": raw_area,
@@ -161,6 +175,10 @@ def _quantities(element, spec):
         "count_ea": 1,
     }
     primary_type = spec.get("primary_quantity")
+    if primary_type in ("AREA", "VOLUME"):
+        quantities["by_material"] = [
+            {"material": name, "volume_m3": volume_cuft_to_cum(volume)} for name, volume in _material_volumes(element, doc)
+        ]
     if primary_type == "LENGTH":
         return quantities, primary_type, quantities["length_m"], "M"
     if primary_type == "AREA":
@@ -220,7 +238,10 @@ def extract_element(element, context, spec):
         ["Material"],
     )
     mark = first_text([element], doc, ["ALL_MODEL_MARK"], ["Mark"])
-    quantities, primary_type, primary_value, primary_unit = _quantities(element, spec)
+    quantities, primary_type, primary_value, primary_unit = _quantities(element, spec, doc)
+    by_material = quantities.get("by_material") or []
+    if not material and len(by_material) == 1:
+        material = by_material[0]["material"]
     unique_id = to_text(getattr(element, "UniqueId", ""))
     link_uid = context.get("link_instance_unique_id")
     scope_key = _source_scope_key(context)
@@ -246,7 +267,7 @@ def extract_element(element, context, spec):
         "workset": _workset_name(element, doc),
         "phase_created": _phase_name(element, doc, "PHASE_CREATED"),
         "phase_demolished": _phase_name(element, doc, "PHASE_DEMOLISHED"),
-        "design_option": _design_option_name(element),
+        "design_option": _design_option_name(element, context),
         "mark": mark,
         "size": _size(element, type_element, doc),
         "location": None if context.get("is_linked") and context.get("transform") is None else _location(element, context.get("transform")),
